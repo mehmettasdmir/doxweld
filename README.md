@@ -25,7 +25,7 @@ Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **
 ## Gizlilik ve Güvenlik
 
 - **Yerel işleme:** Belgeler cihazınızdan hiçbir bulut sunucusuna yüklenmez; tüm dönüşümler yerel olarak yürütülür.
-- **HTML → PDF güvenliği:** `<script>`, `<iframe>`, `<object>`, `<embed>` etiketleri, dış `http://` / `https://` / `//` kaynak bağlantıları ve CSS `@import` / harici `url(...)` referansları dönüştürme öncesinde temizlenir; dış ağ isteği yapılmaz.
+- **HTML → PDF güvenliği:** Dönüştürme öncesinde `<script>`, `<iframe>`, `<object>`, `<embed>`, `<applet>`, `<link>`, `<base>` ve `<meta http-equiv="refresh">` etiketleri; `onerror`/`onload`/`onclick` gibi tüm `on*` öznitelikleri; harici `http://` / `https://` / `//` / `file:///` adresleri, yerel dosya yolları, SVG harici referansları (`<image>`, `<use>`, `<feImage>`) ve CSS `@import` / harici `url(...)` ifadeleri temizlenir. Yalnızca belge içi `#id` bağlantıları ve satır içi `data:image/*;base64,...` görselleri korunur.
 - **Gerçek kalıcı sansürleme (Görsel Sansürle):** Seçilen metin veya fareyle çizilen alanlar yalnızca siyah kutu ile örtülmez. PyMuPDF `apply_redactions(images=PDF_REDACT_IMAGE_PIXELS, graphics=PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED, text=PDF_REDACT_TEXT_REMOVE)` kullanılarak **altındaki metin, değen vektör çizgileri ve çakışan görsel pikselleri kalıcı olarak silinir**, ayrıca ilgili metadata ve içindekiler kayıtları temizlenir.
 - **İsteğe bağlı güncelleme kontrolü:** Uygulama varsayılan olarak internete bağlanmaz. Yalnızca siz *"Güncellemeleri Kontrol Et"* düğmesine bastığınızda (veya açılış kontrolü ayarını kendiniz açtığınızda) GitHub Releases sürüm bilgisi sorgulanır ve indirilen kurulum dosyası `SHA256SUMS.txt` ile doğrulanır.
 
@@ -38,22 +38,27 @@ Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **
 
 ### Taşınabilir Sürüm
 1. [Releases sayfasından](https://github.com/mehmettasdmir/doxweld/releases/latest) `Doxweld-Windows-x64.zip` dosyasını indirin.
-2. **ZIP'in tamamını bir klasöre çıkarın** ve o klasördeki `Doxweld.exe` dosyasını çalıştırın (yalnızca `.exe` dosyasını çıkarmak uygulamayı bozabilir).
+2. Bu ZIP arşivi `build_app.py --mode onefile` çıktısı olan **tek dosyalı `Doxweld.exe`** uygulamasını içerir; `Doxweld.exe` dosyasını arşivden çıkarıp doğrudan çalıştırabilirsiniz (kurulum gerektirmez).
 
 ### Windows SmartScreen ve SHA-256 Doğrulaması
-Derlemeler henüz kod imzası (EV certificate) ile imzalanmadığı için ilk çalıştırmada **Windows SmartScreen** *"Windows bilgisayarınızı korudu"* uyarısı gösterebilir. Devam etmek için **Ek bilgi → Yine de çalıştır** seçeneğini kullanabilirsiniz.
+Derlemeler henüz kod imzası ile imzalanmadığı için ilk çalıştırmada **Windows SmartScreen** *"Windows bilgisayarınızı korudu"* uyarısı gösterebilir. Dosyayı doğruladıktan sonra devam etmek için **Ek bilgi → Yine de çalıştır** seçeneğini kullanabilirsiniz.
 
-İndirdiğiniz dosyanın bütünlüğünü `SHA256SUMS.txt` ile doğrulamak için PowerShell'de şu komutu çalıştırın:
+İndirdiğiniz dosyanın bütünlüğünü `SHA256SUMS.txt` ile doğrulamak için PowerShell'de şu komutları çalıştırın:
 
 ```powershell
 Get-FileHash .\Doxweld-Setup-1.0.0.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
-### İsteğe Bağlı Sistem Araçları ve Sınırlı Format Notu
-**36 aracın 33'ü** ek kurulum olmadan çalışır (`LibreOffice → MS Office COM → Gelişmiş Yerleşik Python`).
+`Get-FileHash` çıktısındaki SHA-256 değeri ile `SHA256SUMS.txt` içindeki aynı dosya adına ait değer **birebir aynı olmalıdır**; eşleşmiyorsa dosyayı çalıştırmayın.
 
-- **LibreOffice:** Publisher (`.pub`), iWork (`.pages`, `.numbers`, `.key`), AutoCAD `.dwg` ve eski ikili (`.doc`, `.xls`, `.ppt`) dosyaları için gereklidir.
+### İsteğe Bağlı Sistem Araçları ve Sınırlı Format Notu
+**36 aracın 33'ü** ek kurulum olmadan doğrudan çalışır.
+
+Office dönüştürmelerinde motor öncelik sırası şu şekildedir: **LibreOffice → MS Office COM → Gelişmiş Yerleşik Python**.
+
+- **LibreOffice veya Microsoft Office:** Eski ikili **`.doc`, `.xls`, `.ppt`** dosyaları sistemde kurulu olan LibreOffice veya Microsoft Office ile dönüştürülebilir.
+- **Yalnızca LibreOffice:** Publisher (`.pub`), iWork (`.pages`, `.numbers`, `.key`) ve AutoCAD `.dwg` dosyaları için LibreOffice gereklidir.
   > **Sınırlı destek:** `.dwg`, Publisher (`.pub`) ve iWork dönüşümleri tamamen LibreOffice'in içe aktarma desteğine bağlıdır; karmaşık katmanlı veya özel şablonlu dosyalarda mizanpaj kayıpları yaşanabilir. AutoCAD çizimleri için mümkünse **`.dxf`** formatını tercih edin.
 - **Ghostscript:** EPS → PDF için zorunludur; PDF/A, sıkıştırma, onarım ve CMYK baskı profillerinde gelişmiş motor olarak kullanılır.
 
@@ -80,10 +85,12 @@ backend\.venv\Scripts\python.exe -m pytest backend\tests -v
 ```powershell
 backend\.venv\Scripts\python.exe -m pip install pyinstaller
 backend\.venv\Scripts\python.exe build_app.py --mode onedir
+backend\.venv\Scripts\python.exe build_app.py --mode onefile
 backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/doxweld
 ```
-- `--mode onedir`: Hızlı açılışlı `dist\Doxweld\Doxweld.exe` klasörünü, Inno Setup kuruluysa `dist\Doxweld-Setup-1.0.0.exe` kurucusunu ve `dist\SHA256SUMS.txt` dosyasını üretir.
-- `--mode all --repo mehmettasdmir/doxweld`: Yukarıdakilere ek olarak tek dosyalı taşınabilir `dist\Doxweld.exe` ile `dist\Doxweld-Windows-x64.zip` arşivini üretir ve güncelleme repo bilgisini pakete gömer.
+- `--mode onedir`: `dist\Doxweld\Doxweld.exe` klasör derlemesini (`_internal\` dahil), Inno Setup kuruluysa `dist\Doxweld-Setup-1.0.0.exe` kurucusunu ve `dist\SHA256SUMS.txt` dosyasını üretir.
+- `--mode onefile`: Tek dosyalı taşınabilir `dist\Doxweld.exe` dosyasını, bunu içeren `dist\Doxweld-Windows-x64.zip` arşivini ve `dist\SHA256SUMS.txt` dosyasını üretir.
+- `--mode all --repo mehmettasdmir/doxweld`: Hem kurulum sihirbazını (`onedir` + Inno Setup) hem de tek dosyalı taşınabilir ZIP paketini (`onefile`) üretir, birleşik `dist\SHA256SUMS.txt` yazar ve güncelleme repo bilgisini pakete gömer.
 
 ## GitHub Release Yayınlama
 
@@ -93,3 +100,7 @@ backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/do
 git tag v1.0.0
 git push origin main v1.0.0
 ```
+
+## Lisans
+
+Bu proje [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE) ile lisanslanmıştır.

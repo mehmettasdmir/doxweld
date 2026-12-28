@@ -41,38 +41,98 @@ def _insert_unicode_text(
         page.insert_text(point, text, fontsize=fontsize, color=color)
 
 
-_EXTERNAL_URL_RE = re.compile(r"^(?:https?:)?//", re.IGNORECASE)
-_CSS_IMPORT_RE = re.compile(r"@import\s+[^;]+;", re.IGNORECASE)
-_CSS_EXT_URL_RE = re.compile(r"url\(\s*['\"]?(?:https?:)?//[^)'\"]*['\"]?\s*\)", re.IGNORECASE)
+_SAFE_DATA_IMAGE_RE = re.compile(
+    r"^data:image/(png|jpeg|jpg|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+$",
+    re.IGNORECASE,
+)
+_SAFE_FRAGMENT_RE = re.compile(r"^#[A-Za-z0-9_.:-]+$")
+_DANGEROUS_HREF_RE = re.compile(
+    r"^(javascript:|vbscript:|file:|data:|\\\\|[A-Za-z]:[\\/])",
+    re.IGNORECASE,
+)
+_CSS_IMPORT_RE = re.compile(r"@import\s+[^;]*;?", re.IGNORECASE)
+_CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE | re.DOTALL)
+_URL_ATTRS = (
+    "src",
+    "srcset",
+    "href",
+    "xlink:href",
+    "poster",
+    "data",
+    "background",
+    "action",
+    "formaction",
+    "cite",
+    "longdesc",
+)
+
+
+def _collapse_control_ws(value: str) -> str:
+    return re.sub(r"[\x00-\x20\x7f]+", "", value or "")
+
+
+def _is_safe_resource_url(raw_value: str) -> bool:
+    stripped = (raw_value or "").strip()
+    if not stripped:
+        return False
+    compact = _collapse_control_ws(stripped)
+    if _SAFE_FRAGMENT_RE.match(compact):
+        return True
+    if _SAFE_DATA_IMAGE_RE.match(stripped):
+        return True
+    return False
+
+
+def _sanitize_css_urls(css_text: str) -> str:
+    cleaned = _CSS_IMPORT_RE.sub("", css_text or "")
+
+    def replace_url(match: re.Match) -> str:
+        inner = (match.group(2) or "").strip()
+        if _is_safe_resource_url(inner):
+            return match.group(0)
+        return "none"
+
+    return _CSS_URL_RE.sub(replace_url, cleaned)
 
 
 def _sanitize_offline_html(raw: str) -> str:
     soup = BeautifulSoup(raw, "html.parser")
-    for tag in soup.find_all(["script", "iframe", "object", "embed", "applet"]):
+    for tag in soup.find_all(["script", "iframe", "object", "embed", "applet", "link", "base"]):
         tag.decompose()
-    for link in soup.find_all("link"):
-        href = str(link.get("href") or "").strip()
-        if _EXTERNAL_URL_RE.match(href):
-            link.decompose()
-    for tag in soup.find_all(["img", "source", "video", "audio", "image"]):
-        for attr in ("src", "srcset", "poster", "xlink:href", "href"):
+    for meta in soup.find_all("meta"):
+        http_equiv = str(meta.get("http-equiv") or "").strip().lower()
+        if "refresh" in http_equiv:
+            meta.decompose()
+    for tag in soup.find_all(True):
+        is_anchor = (tag.name or "").lower() == "a"
+        for attr in list(tag.attrs.keys()):
+            lower_attr = attr.lower()
+            if lower_attr.startswith("on"):
+                del tag[attr]
+                continue
+            if lower_attr not in _URL_ATTRS:
+                continue
             val = tag.get(attr)
             if not val:
                 continue
             text_val = " ".join(val) if isinstance(val, list) else str(val)
-            parts = [p.strip().split(" ", 1)[0] for p in text_val.split(",") if p.strip()]
-            if any(_EXTERNAL_URL_RE.match(part) for part in parts):
+            if is_anchor and lower_attr in ("href", "xlink:href"):
+                compact = _collapse_control_ws(text_val)
+                if _DANGEROUS_HREF_RE.match(compact):
+                    del tag[attr]
+                continue
+            if lower_attr == "srcset":
+                parts = [p.strip().split(" ", 1)[0] for p in text_val.split(",") if p.strip()]
+                if not parts or not all(_is_safe_resource_url(p) for p in parts):
+                    del tag[attr]
+            elif not _is_safe_resource_url(text_val):
                 del tag[attr]
     for style_tag in soup.find_all("style"):
         css_text = style_tag.string or style_tag.get_text() or ""
-        cleaned = _CSS_IMPORT_RE.sub("", css_text)
-        cleaned = _CSS_EXT_URL_RE.sub("none", cleaned)
-        style_tag.string = cleaned
+        style_tag.string = _sanitize_css_urls(css_text)
     for styled in soup.find_all(style=True):
         inline = str(styled.get("style") or "")
-        cleaned = _CSS_IMPORT_RE.sub("", inline)
-        cleaned = _CSS_EXT_URL_RE.sub("none", cleaned)
-        styled["style"] = cleaned
+        styled["style"] = _sanitize_css_urls(inline)
     return str(soup)
 
 

@@ -210,6 +210,72 @@ def test_html_to_pdf_blocks_external_requests_and_scripts(tmp_path: Path):
     assert "SECRET_SCRIPT" not in text
 
 
+def test_html_to_pdf_strips_file_uri_meta_refresh_svg_and_event_handlers(tmp_path: Path):
+    import base64
+    from PIL import Image
+    from backend.services.other_to_pdf import _sanitize_offline_html, html_to_pdf
+
+    img = Image.new("RGB", (8, 8), (20, 120, 220))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    safe_png_data = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+    raw_html = (
+        "<html><head>"
+        "<base href='file:///C:/Windows/'>"
+        "<link rel='stylesheet' href='local.css'>"
+        "<link rel='stylesheet' href='file:///C:/Windows/win.ini'>"
+        "<meta http-equiv='Refresh' content='0;url=http://127.0.0.1:9999/redir'>"
+        "<style>"
+        "@import 'local.css';"
+        "body { background: url('file:///C:/Windows/bg.png'); }"
+        ".rel { background: url(secret.png); }"
+        "</style>"
+        "</head><body onload='evilLoad()'>"
+        "<h1 onclick='evilClick()'>Temiz Baslik</h1>"
+        "<img src='file:///C:/Windows/win.ini' onerror='alert(1)' alt='bad1'>"
+        "<img src='../secret.png' srcset='file:///C:/a.png 1x' alt='bad2'>"
+        f"<img src='{safe_png_data}' onerror='evil()' alt='ok'>"
+        "<div style=\"background-image: url('file:///C:/secret.bmp')\">Kutu</div>"
+        "<svg><image href='file:///C:/secret.png'/><use xlink:href='http://127.0.0.1:9999/x.svg#a'/>"
+        "<feImage href='https://example.com/a.png'/><use href='#local-shape'/></svg>"
+        "<a href='javascript:alert(1)'>BadJS</a>"
+        "<a href='file:///C:/secret.txt'>BadFile</a>"
+        "<a href='https://example.com'>SafeLink</a>"
+        "</body></html>"
+    )
+    sanitized = _sanitize_offline_html(raw_html)
+    lower = sanitized.lower()
+
+    assert "<base" not in lower
+    assert "<link" not in lower
+    assert "http-equiv" not in lower
+    assert "file://" not in lower
+    assert "onerror" not in lower
+    assert "onload" not in lower
+    assert "onclick" not in lower
+    assert "@import" not in lower
+    assert "javascript:" not in lower
+    assert "secret.png" not in lower
+    assert "secret.bmp" not in lower
+    assert "example.com/a.png" not in lower
+    assert "127.0.0.1:9999" not in lower
+    assert "srcset" not in lower
+    assert "href=\"#local-shape\"" in lower
+    assert "data:image/png;base64," in lower
+    assert "https://example.com" in lower
+
+    out_pdf = tmp_path / "sanitized.pdf"
+    html_to_pdf(raw_html, out_pdf)
+    assert out_pdf.is_file()
+    with fitz.open(out_pdf) as doc:
+        text = doc[0].get_text("text").replace("\xa0", " ")
+        assert "Temiz Baslik" in text
+        assert "Kutu" in text
+        assert "SafeLink" in text
+        assert len(doc[0].get_images()) >= 1
+
+
 def test_area_redaction_permanently_deletes_text_and_image_pixels(tmp_path: Path):
     import json
     from PIL import Image
