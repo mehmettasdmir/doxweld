@@ -274,7 +274,11 @@ def redact_pdf(
                         page_hits += 1
 
             if page_hits > 0:
-                page.apply_redactions()
+                page.apply_redactions(
+                    images=fitz.PDF_REDACT_IMAGE_PIXELS,
+                    graphics=fitz.PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED,
+                    text=fitz.PDF_REDACT_TEXT_REMOVE,
+                )
                 redacted_count += page_hits
 
         redacted_count += _scrub_metadata_and_toc(doc, cleaned_keywords, case_sensitive)

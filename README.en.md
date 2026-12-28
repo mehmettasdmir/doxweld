@@ -1,0 +1,95 @@
+# Doxweld
+
+[Türkçe](README.md) | **English**
+
+An offline, ad-free desktop PDF studio for Windows. Combines **36 PDF tools across 5 categories** in one application; **33 tools** work out of the box with no extra software installed.
+
+![Doxweld Dark Studio](assets/screenshots/doxweld-dark.png)
+
+![Doxweld Daylight Paper](assets/screenshots/doxweld-light.png)
+
+## Features and Tools
+
+| Category | Tools |
+| :--- | :--- |
+| **Office to PDF (6)** | Word, Excel, PowerPoint, OpenOffice, Publisher *(limited)*, iWork *(limited)* |
+| **Other to PDF (6)** | HTML, Images, AutoCAD (DXF / DWG *(limited)*), eBooks (EPUB), DICOM, EPS |
+| **Convert from PDF (7)** | Word, Excel, PowerPoint, JPG, PNG, Extract PDF Images (ZIP), PDF/A |
+| **Organize & Security (8)** | Merge, Split, **Organize Pages** (drag-and-drop thumbnails), Protect (AES-256), Unlock, **Visual Redaction**, **Sign PDF** (draw / PNG), **Clean Metadata** |
+| **PDF Tools (9)** | General Converter, Compress, Delete Pages, Rotate, Flatten, Repair, Print-Ready PDF, **Add Watermark**, **Add Page Numbers** |
+
+- **Dual Theme & Bilingual UI:** **Dark Studio** and **Daylight Paper** themes, **TR / EN** interface, Category Matrix and Detailed Cards layouts.
+- **Smart File Flow:** Drop a file once on the home screen and click any compatible tool — the file carries over automatically without re-uploading.
+- **Windows Integration:** Optional *"Open with Doxweld"* right-click context menu in the installer (`HKCU`, no administrator rights required).
+
+## Privacy and Security
+
+- **Local processing:** Documents are never uploaded to external cloud servers; conversions run locally on your PC.
+- **HTML → PDF hardening:** `<script>`, `<iframe>`, `<object>`, and `<embed>` tags, external `http://` / `https://` / `//` resource links, and CSS `@import` / external `url(...)` references are stripped before rendering so no outbound network requests occur.
+- **True permanent redaction (Visual Redaction):** Highlighted text and drawn boxes are not merely covered with black rectangles. Using PyMuPDF `apply_redactions(images=PDF_REDACT_IMAGE_PIXELS, graphics=PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED, text=PDF_REDACT_TEXT_REMOVE)`, **underlying text, touching vector strokes, and overlapping image pixels are permanently destroyed**, and matching metadata/TOC entries are scrubbed.
+- **Opt-in update checks:** Doxweld does not connect to the internet by default. It only queries GitHub Releases when you click *"Check for Updates"* (or enable startup checks yourself), and verifies downloaded installers against `SHA256SUMS.txt`.
+
+## Installation (Windows x64)
+
+### Installer Wizard (Recommended)
+1. Download `Doxweld-Setup-1.0.0.exe` (`~52 MB`) from the [Releases page](https://github.com/mehmettasdmir/doxweld/releases/latest).
+2. Choose English or Turkish setup language; optionally select **Ghostscript**, **LibreOffice**, or the **right-click menu** component.
+3. The app installs to `%LOCALAPPDATA%\Programs\Doxweld` and opens when setup completes.
+
+### Portable Version
+1. Download `Doxweld-Windows-x64.zip` from the [Releases page](https://github.com/mehmettasdmir/doxweld/releases/latest).
+2. **Extract the entire ZIP archive into a folder**, then run `Doxweld.exe` from that folder (extracting only the `.exe` can break the app if it uses a multi-file layout).
+
+### Windows SmartScreen & SHA-256 Verification
+Because builds are not code-signed yet, **Windows SmartScreen** may show a *"Windows protected your PC"* prompt on first launch. Click **More info → Run anyway** after verifying the file checksum.
+
+Verify your download against `SHA256SUMS.txt` in PowerShell:
+
+```powershell
+Get-FileHash .\Doxweld-Setup-1.0.0.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+### Optional System Tools & Limited Format Support
+**33 of 36 tools** work with no extra installs (`LibreOffice → MS Office COM → Built-in Python Engine`).
+
+- **LibreOffice:** Required for Publisher (`.pub`), iWork (`.pages`, `.numbers`, `.key`), AutoCAD `.dwg`, and legacy binary Office files (`.doc`, `.xls`, `.ppt`).
+  > **Limited support:** `.dwg`, Publisher (`.pub`), and iWork conversions depend on LibreOffice import filters and may lose layout fidelity on complex files. For AutoCAD drawings, prefer **`.dxf`** whenever possible.
+- **Ghostscript:** Required for EPS → PDF, and used as the advanced engine for PDF/A, compression, repair, and CMYK print-ready profiles.
+
+## Developer Setup
+
+### Prerequisites
+- Python 3.11+ (verified with 3.13)
+- Node.js 20+
+- Inno Setup 6 (optional, for building the Windows installer)
+
+### Run from Source & Test
+```powershell
+git clone https://github.com/mehmettasdmir/doxweld.git
+cd doxweld
+python -m venv backend\.venv
+backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+npm.cmd --prefix frontend install
+npm.cmd --prefix frontend run build
+backend\.venv\Scripts\python.exe start.py
+backend\.venv\Scripts\python.exe -m pytest backend\tests -v
+```
+
+### Packaging
+```powershell
+backend\.venv\Scripts\python.exe -m pip install pyinstaller
+backend\.venv\Scripts\python.exe build_app.py --mode onedir
+backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/doxweld
+```
+- `--mode onedir`: Builds the fast-startup `dist\Doxweld\Doxweld.exe` folder, compiles `dist\Doxweld-Setup-1.0.0.exe` (when Inno Setup is installed), and generates `dist\SHA256SUMS.txt`.
+- `--mode all --repo mehmettasdmir/doxweld`: Produces all of the above plus the standalone `dist\Doxweld.exe` / `dist\Doxweld-Windows-x64.zip` package, embedding the update repository slug.
+
+## Publishing a GitHub Release
+
+Pushing a `v*` tag triggers GitHub Actions to run tests and publish the installer, portable ZIP, and `SHA256SUMS.txt` on the Releases page:
+
+```powershell
+git tag v1.0.0
+git push origin main v1.0.0
+```

@@ -161,3 +161,87 @@ def test_desktop_token_save_and_replay_rejected(tmp_path: Path):
         headers={"Content-Type": "application/octet-stream"},
     )
     assert res_replay.status_code == 404
+
+
+def test_html_to_pdf_blocks_external_requests_and_scripts(tmp_path: Path):
+    import http.server
+    import threading
+    from backend.services.other_to_pdf import html_to_pdf
+
+    hits: list[str] = []
+
+    class RecordingHandler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"blocked")
+
+        def log_message(self, format, *args):
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), RecordingHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        raw_html = (
+            "<html><head>"
+            f"<link rel='stylesheet' href='http://127.0.0.1:{port}/style.css'>"
+            f"<style>@import url('http://127.0.0.1:{port}/imp.css'); body {{ background: url('http://127.0.0.1:{port}/bg.png'); }}</style>"
+            f"<script>fetch('http://127.0.0.1:{port}/beacon'); var x='SECRET_SCRIPT';</script>"
+            "</head><body>"
+            "<h1>Guvenli HTML</h1>"
+            f"<img src='http://127.0.0.1:{port}/pixel.png' alt='ext'>"
+            f"<iframe src='http://127.0.0.1:{port}/frame'></iframe>"
+            "</body></html>"
+        )
+        out_pdf = tmp_path / "offline.pdf"
+        html_to_pdf(raw_html, out_pdf)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+    assert hits == []
+    with fitz.open(out_pdf) as doc:
+        text = doc[0].get_text("text").replace("\xa0", " ")
+    assert "Guvenli HTML" in text
+    assert "SECRET_SCRIPT" not in text
+
+
+def test_area_redaction_permanently_deletes_text_and_image_pixels(tmp_path: Path):
+    import json
+    from PIL import Image
+
+    img = Image.new("RGB", (120, 120), (220, 30, 30))
+    img_buf = io.BytesIO()
+    img.save(img_buf, format="PNG")
+
+    src = fitz.open()
+    page = src.new_page(width=400, height=400)
+    page.insert_image(fitz.Rect(40, 40, 160, 160), stream=img_buf.getvalue())
+    page.insert_text((45, 220), "SECRET_TC_12345", fontsize=14)
+    page.insert_text((45, 340), "VISIBLE_TEXT", fontsize=14)
+    raw_pdf = src.tobytes()
+    src.close()
+
+    areas = json.dumps([{"page": 1, "x0": 0.05, "y0": 0.05, "x1": 0.55, "y1": 0.65}])
+    res = client.post(
+        "/api/organize-security/redact",
+        files={"file": ("secret.pdf", raw_pdf, "application/pdf")},
+        data={"areas": areas},
+    )
+    assert res.status_code == 200
+    assert int(res.headers.get("X-Doxweld-Count", "0")) >= 1
+
+    with fitz.open(stream=res.content, filetype="pdf") as out:
+        out_page = out[0]
+        extracted = out_page.get_text("text")
+        assert "SECRET_TC_12345" not in extracted
+        assert "VISIBLE_TEXT" in extracted
+        raw_stream = b"".join(out.xref_stream(xref) or b"" for xref in out_page.get_contents())
+        assert b"SECRET_TC_12345" not in raw_stream
+        pix = out_page.get_pixmap(clip=fitz.Rect(60, 60, 120, 120), alpha=False)
+        r, g, b = pix.pixel(10, 10)
+        assert max(r, g, b) < 20

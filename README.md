@@ -1,35 +1,61 @@
 # Doxweld
 
-Tamamen çevrimdışı (offline) çalışan, reklamsız ve MIT lisanslı modern Windows masaüstü PDF stüdyosu. **5 kategoride 36 PDF aracını** tek bir uygulamada birleştirir; dosyalarınız hiçbir koşulda cihaz dışına çıkmaz.
+**Türkçe** | [English](README.en.md)
 
-## Öne Çıkan Özellikler
+Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **5 kategoride 36 PDF aracını** tek bir uygulamada birleştirir; **33 araç** ek bir program kurulumu gerektirmeden doğrudan çalışır.
 
-- **36 PDF Aracı (33'ü ek kurulumsuz hazır):**
-  - **Office'ten PDF'ye:** Word, Excel, PowerPoint, OpenOffice, Publisher, iWork
-  - **Diğerleri PDF'ye:** HTML, Görsel, AutoCAD (DXF/DWG), eBooks (EPUB), DICOM, EPS
-  - **PDF'den Dönüştürün:** Word, Excel, PowerPoint, JPG, PNG, PDF Görüntülerini Çıkarın (ZIP), PDF/A
-  - **Düzen ve Güvenlik:** Birleştir, Böl, **Sayfaları Düzenle** (sürükle-bırak önizleme), Koru (AES-256), Kilidini Aç, **Görsel Sansürle** (fareyle kutu çizme), **PDF'yi İmzala** (çizim / PNG), **Metadata Temizle**
-  - **PDF Araçları:** Genel Dönüştürücü, Sıkıştır, Sayfaları Sil, Döndür, Düzleştir, Onar, Yazdırmaya Hazır PDF, **Filigran Ekle**, **Sayfa Numarası Ekle**
-- **Masaüstü Stüdyo Deneyimi:** **Dark Studio** ve **Daylight Paper** çift tema, **Türkçe / İngilizce (`TR` / `EN`)** arayüz, Kategori Matrisi ve Detaylı Kart görünümleri, akıllı dosya sürükle-bırak ve uyumlu araçlara otomatik dosya aktarımı.
-- **3 Katmanlı Office Motoru:** `LibreOffice → MS Office COM → Gelişmiş Yerleşik Python` (gömülü görseller, renkler, tablolar, listeler ve gerçek slayt oran/koordinat yerleşimi).
+![Doxweld Dark Studio](assets/screenshots/doxweld-dark.png)
+
+![Doxweld Daylight Paper](assets/screenshots/doxweld-light.png)
+
+## Özellikler ve Araçlar
+
+| Kategori | Araçlar |
+| :--- | :--- |
+| **Office'ten PDF'ye (6)** | Word, Excel, PowerPoint, OpenOffice, Publisher *(sınırlı)*, iWork *(sınırlı)* |
+| **Diğerleri PDF'ye (6)** | HTML, Görsel, AutoCAD (DXF / DWG *(sınırlı)*), eBooks (EPUB), DICOM, EPS |
+| **PDF'den Dönüştürün (7)** | Word, Excel, PowerPoint, JPG, PNG, PDF Görüntülerini Çıkarın (ZIP), PDF/A |
+| **Düzen ve Güvenlik (8)** | Birleştir, Böl, **Sayfaları Düzenle** (sürükle-bırak önizleme), Koru (AES-256), Kilidini Aç, **Görsel Sansürle**, **PDF'yi İmzala** (çizim / PNG), **Metadata Temizle** |
+| **PDF Araçları (9)** | Genel Dönüştürücü, Sıkıştır, Sayfaları Sil, Döndür, Düzleştir, Onar, Yazdırmaya Hazır PDF, **Filigran Ekle**, **Sayfa Numarası Ekle** |
+
+- **Çift Tema & Çift Dil:** **Dark Studio** (koyu) ve **Daylight Paper** (açık) temaları, **TR / EN** arayüz, Kategori Matrisi ve Detaylı Kart görünümleri.
+- **Akıllı Dosya Akışı:** Ana ekrana bırakılan dosya, uyumlu herhangi bir araca tıklandığında otomatik olarak aktarılır; tekrar dosya seçmen gerekmez.
 - **Windows Entegrasyonu:** Kurulum sihirbazında isteğe bağlı sağ tık *"Doxweld ile Aç"* menüsü (`HKCU`, yönetici izni gerektirmez).
-- **Gizlilik Dostu Güncelleme:** Varsayılan olarak internete bağlanmaz. İsteğe bağlı olarak GitHub Releases üzerinden `SHA256SUMS.txt` doğrulamalı uygulama içi güncelleme sunar.
+
+## Gizlilik ve Güvenlik
+
+- **Yerel işleme:** Belgeler cihazınızdan hiçbir bulut sunucusuna yüklenmez; tüm dönüşümler yerel olarak yürütülür.
+- **HTML → PDF güvenliği:** `<script>`, `<iframe>`, `<object>`, `<embed>` etiketleri, dış `http://` / `https://` / `//` kaynak bağlantıları ve CSS `@import` / harici `url(...)` referansları dönüştürme öncesinde temizlenir; dış ağ isteği yapılmaz.
+- **Gerçek kalıcı sansürleme (Görsel Sansürle):** Seçilen metin veya fareyle çizilen alanlar yalnızca siyah kutu ile örtülmez. PyMuPDF `apply_redactions(images=PDF_REDACT_IMAGE_PIXELS, graphics=PDF_REDACT_LINE_ART_REMOVE_IF_TOUCHED, text=PDF_REDACT_TEXT_REMOVE)` kullanılarak **altındaki metin, değen vektör çizgileri ve çakışan görsel pikselleri kalıcı olarak silinir**, ayrıca ilgili metadata ve içindekiler kayıtları temizlenir.
+- **İsteğe bağlı güncelleme kontrolü:** Uygulama varsayılan olarak internete bağlanmaz. Yalnızca siz *"Güncellemeleri Kontrol Et"* düğmesine bastığınızda (veya açılış kontrolü ayarını kendiniz açtığınızda) GitHub Releases sürüm bilgisi sorgulanır ve indirilen kurulum dosyası `SHA256SUMS.txt` ile doğrulanır.
 
 ## Kurulum (Windows x64)
 
 ### Kurulum Sihirbazı (Önerilen)
-1. **Releases** sayfasından `Doxweld-Setup-1.0.0.exe` (`~52 MB`) dosyasını indirin.
+1. [Releases sayfasından](https://github.com/mehmettasdmir/doxweld/releases/latest) `Doxweld-Setup-1.0.0.exe` (`~52 MB`) dosyasını indirin.
 2. Türkçe veya İngilizce kurulum dilini seçin; isterseniz **Ghostscript**, **LibreOffice** veya **sağ tık menüsü** seçeneklerini işaretleyebilirsiniz.
-3. Uygulama `%LOCALAPPDATA%\Programs\Doxweld` klasörüne kurulur ve hızlıca açılır.
+3. Uygulama `%LOCALAPPDATA%\Programs\Doxweld` klasörüne kurulur ve kurulum bitince açılır.
 
 ### Taşınabilir Sürüm
-1. `Doxweld-Windows-x64.zip` arşivini indirin.
-2. İçindeki `Doxweld.exe` dosyasını çıkarıp doğrudan çalıştırın.
+1. [Releases sayfasından](https://github.com/mehmettasdmir/doxweld/releases/latest) `Doxweld-Windows-x64.zip` dosyasını indirin.
+2. **ZIP'in tamamını bir klasöre çıkarın** ve o klasördeki `Doxweld.exe` dosyasını çalıştırın (yalnızca `.exe` dosyasını çıkarmak uygulamayı bozabilir).
 
-### İsteğe Bağlı Sistem Araçları
-**36 aracın 33'ü** ek kurulum olmadan çalışır. Aşağıdaki araçlar yüklendiğinde Doxweld bunları otomatik algılar:
-- **LibreOffice:** Publisher (`.pub`), iWork (`.pages`/`.numbers`/`.key`), AutoCAD `.dwg` ve eski ikili (`.doc`, `.xls`, `.ppt`) dönüşümleri için.
-- **Ghostscript:** EPS → PDF ve gelişmiş PDF/A, sıkıştırma, onarım ve CMYK baskı profilleri için.
+### Windows SmartScreen ve SHA-256 Doğrulaması
+Derlemeler henüz kod imzası (EV certificate) ile imzalanmadığı için ilk çalıştırmada **Windows SmartScreen** *"Windows bilgisayarınızı korudu"* uyarısı gösterebilir. Devam etmek için **Ek bilgi → Yine de çalıştır** seçeneğini kullanabilirsiniz.
+
+İndirdiğiniz dosyanın bütünlüğünü `SHA256SUMS.txt` ile doğrulamak için PowerShell'de şu komutu çalıştırın:
+
+```powershell
+Get-FileHash .\Doxweld-Setup-1.0.0.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+### İsteğe Bağlı Sistem Araçları ve Sınırlı Format Notu
+**36 aracın 33'ü** ek kurulum olmadan çalışır (`LibreOffice → MS Office COM → Gelişmiş Yerleşik Python`).
+
+- **LibreOffice:** Publisher (`.pub`), iWork (`.pages`, `.numbers`, `.key`), AutoCAD `.dwg` ve eski ikili (`.doc`, `.xls`, `.ppt`) dosyaları için gereklidir.
+  > **Sınırlı destek:** `.dwg`, Publisher (`.pub`) ve iWork dönüşümleri tamamen LibreOffice'in içe aktarma desteğine bağlıdır; karmaşık katmanlı veya özel şablonlu dosyalarda mizanpaj kayıpları yaşanabilir. AutoCAD çizimleri için mümkünse **`.dxf`** formatını tercih edin.
+- **Ghostscript:** EPS → PDF için zorunludur; PDF/A, sıkıştırma, onarım ve CMYK baskı profillerinde gelişmiş motor olarak kullanılır.
 
 ## Geliştirici Kurulumu
 
@@ -40,6 +66,8 @@ Tamamen çevrimdışı (offline) çalışan, reklamsız ve MIT lisanslı modern 
 
 ### Kaynak Koddan Çalıştırma ve Test
 ```powershell
+git clone https://github.com/mehmettasdmir/doxweld.git
+cd doxweld
 python -m venv backend\.venv
 backend\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 npm.cmd --prefix frontend install
@@ -48,23 +76,20 @@ backend\.venv\Scripts\python.exe start.py
 backend\.venv\Scripts\python.exe -m pytest backend\tests -v
 ```
 
-### Paketleme (Kurulum Sihirbazı + Taşınabilir ZIP)
+### Paketleme
 ```powershell
 backend\.venv\Scripts\python.exe -m pip install pyinstaller
 backend\.venv\Scripts\python.exe build_app.py --mode onedir
 backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/doxweld
 ```
-Çıktılar `dist\` klasöründe oluşturulur: `Doxweld-Setup-1.0.0.exe`, `Doxweld-Windows-x64.zip`, `SHA256SUMS.txt`.
+- `--mode onedir`: Hızlı açılışlı `dist\Doxweld\Doxweld.exe` klasörünü, Inno Setup kuruluysa `dist\Doxweld-Setup-1.0.0.exe` kurucusunu ve `dist\SHA256SUMS.txt` dosyasını üretir.
+- `--mode all --repo mehmettasdmir/doxweld`: Yukarıdakilere ek olarak tek dosyalı taşınabilir `dist\Doxweld.exe` ile `dist\Doxweld-Windows-x64.zip` arşivini üretir ve güncelleme repo bilgisini pakete gömer.
 
 ## GitHub Release Yayınlama
 
-`v*` formatında bir etiket gönderildiğinde GitHub Actions otomatik olarak testleri çalıştırır ve kurulum sihirbazı, taşınabilir ZIP ve `SHA256SUMS.txt` dosyalarını Releases sayfasına yükler:
+`v*` etiketi gönderildiğinde GitHub Actions otomatik olarak testleri çalıştırır ve kurulum sihirbazı, taşınabilir ZIP ve `SHA256SUMS.txt` dosyalarını Releases sayfasına yükler:
 
 ```powershell
 git tag v1.0.0
-git push origin main --tags
+git push origin main v1.0.0
 ```
-
-## Lisans
-
-[MIT](LICENSE)

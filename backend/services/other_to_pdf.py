@@ -1,5 +1,6 @@
 import io
 import math
+import re
 import subprocess
 from pathlib import Path
 import ezdxf
@@ -40,10 +41,46 @@ def _insert_unicode_text(
         page.insert_text(point, text, fontsize=fontsize, color=color)
 
 
+_EXTERNAL_URL_RE = re.compile(r"^(?:https?:)?//", re.IGNORECASE)
+_CSS_IMPORT_RE = re.compile(r"@import\s+[^;]+;", re.IGNORECASE)
+_CSS_EXT_URL_RE = re.compile(r"url\(\s*['\"]?(?:https?:)?//[^)'\"]*['\"]?\s*\)", re.IGNORECASE)
+
+
+def _sanitize_offline_html(raw: str) -> str:
+    soup = BeautifulSoup(raw, "html.parser")
+    for tag in soup.find_all(["script", "iframe", "object", "embed", "applet"]):
+        tag.decompose()
+    for link in soup.find_all("link"):
+        href = str(link.get("href") or "").strip()
+        if _EXTERNAL_URL_RE.match(href):
+            link.decompose()
+    for tag in soup.find_all(["img", "source", "video", "audio", "image"]):
+        for attr in ("src", "srcset", "poster", "xlink:href", "href"):
+            val = tag.get(attr)
+            if not val:
+                continue
+            text_val = " ".join(val) if isinstance(val, list) else str(val)
+            parts = [p.strip().split(" ", 1)[0] for p in text_val.split(",") if p.strip()]
+            if any(_EXTERNAL_URL_RE.match(part) for part in parts):
+                del tag[attr]
+    for style_tag in soup.find_all("style"):
+        css_text = style_tag.string or style_tag.get_text() or ""
+        cleaned = _CSS_IMPORT_RE.sub("", css_text)
+        cleaned = _CSS_EXT_URL_RE.sub("none", cleaned)
+        style_tag.string = cleaned
+    for styled in soup.find_all(style=True):
+        inline = str(styled.get("style") or "")
+        cleaned = _CSS_IMPORT_RE.sub("", inline)
+        cleaned = _CSS_EXT_URL_RE.sub("none", cleaned)
+        styled["style"] = cleaned
+    return str(soup)
+
+
 def html_to_pdf(html_content: str, output_path: Path) -> Path:
     content = (html_content or "").strip()
     if not content:
         raise ValueError("HTML içeriği boş olamaz.")
+    content = _sanitize_offline_html(content)
     font_path = get_unicode_font_path()
     archive = None
     user_css = ""
