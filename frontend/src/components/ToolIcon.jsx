@@ -331,6 +331,47 @@ function renderToolSvg(id) {
           </g>
         </SolidTile>
       )
+    case 'ocr-pdf':
+      return (
+        <SolidTile color="#e04428">
+          <g stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d="M9.5 13.5v-4h4M22.5 9.5h4v4M26.5 22.5v4h-4M13.5 26.5h-4v-4" />
+            <line x1="12.5" y1="16" x2="23.5" y2="16" />
+            <line x1="12.5" y1="20" x2="20.5" y2="20" />
+          </g>
+        </SolidTile>
+      )
+    case 'batch-process':
+      return (
+        <SolidTile color="#e04428">
+          <g stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <rect x="9.5" y="10" width="12.5" height="14" rx="2" />
+            <path d="M15 14h11.5v12.5H15z" fill="#e04428" />
+            <line x1="18" y1="18.2" x2="23.5" y2="18.2" />
+            <line x1="18" y1="22" x2="22" y2="22" />
+          </g>
+        </SolidTile>
+      )
+    case 'compare-pdf':
+      return (
+        <SolidTile color="#0d9488">
+          <g stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <rect x="8.8" y="10" width="7.4" height="16" rx="1.6" />
+            <rect x="19.8" y="10" width="7.4" height="16" rx="1.6" />
+            <line x1="18" y1="8.5" x2="18" y2="27.5" strokeDasharray="2.2 2.4" />
+          </g>
+        </SolidTile>
+      )
+    case 'annotate-pdf':
+      return (
+        <SolidTile color="#0d9488">
+          <g stroke="#ffffff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <line x1="10.5" y1="12" x2="21.5" y2="12" />
+            <line x1="16" y1="12" x2="16" y2="24" />
+            <path d="M22 19.5l3.5 3.5-4.5 1.2z" fill="#ffffff" stroke="none" />
+          </g>
+        </SolidTile>
+      )
     default:
       return (
         <SolidTile color="#52525b">

@@ -1,8 +1,10 @@
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Download,
   FileText,
+  FolderOpen,
   Info,
   Loader2,
   Lock,
@@ -11,7 +13,7 @@ import {
   X,
 } from 'lucide-react'
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
-import { inspectPdf, submitToolForm, triggerBlobDownload } from '../api/client'
+import { inspectPdf, revealSavedFile, submitToolForm, triggerBlobDownload } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
 import FileDropzone from './FileDropzone'
 import ToolIcon from './ToolIcon'
@@ -20,6 +22,8 @@ import ToolParamsForm from './ToolParamsForm'
 const PdfThumbnailGrid = lazy(() => import('./PdfThumbnailGrid'))
 const VisualRedactCanvas = lazy(() => import('./VisualRedactCanvas'))
 const VisualSignCanvas = lazy(() => import('./VisualSignCanvas'))
+const PdfCompareViewer = lazy(() => import('./PdfCompareViewer'))
+const VisualAnnotateCanvas = lazy(() => import('./VisualAnnotateCanvas'))
 
 const VISUAL_TOOL_IDS = new Set([
   'organize-pdf',
@@ -28,7 +32,17 @@ const VISUAL_TOOL_IDS = new Set([
   'delete-pages',
   'rotate-pdf',
   'split-pdf',
+  'compare-pdf',
+  'annotate-pdf',
 ])
+
+const CHAIN_PDF_TARGETS = [
+  'compress-pdf',
+  'sign-pdf',
+  'protect-pdf',
+  'ocr-pdf',
+  'pdf-to-word',
+]
 
 const DEFAULT_SIGN_STATE = {
   dataUrl: '',
@@ -146,11 +160,13 @@ function validateAreasJson(raw, t) {
 
 export default function ToolModal({
   tool,
+  allTools = [],
   health,
   initialFiles = [],
   onJobComplete,
   onRefreshHealth,
   onSwitchTool,
+  onContinueWithFile,
   onClose,
 }) {
   const { t } = useI18n()
@@ -170,6 +186,9 @@ export default function ToolModal({
   const [result, setResult] = useState(null)
   const [organizePlan, setOrganizePlan] = useState([])
   const [signState, setSignState] = useState(DEFAULT_SIGN_STATE)
+  const [annotations, setAnnotations] = useState([])
+  const [formValues, setFormValues] = useState({})
+  const [flattenForms, setFlattenForms] = useState(false)
   const submittingRef = useRef(false)
   const savingRef = useRef(false)
   const abortControllerRef = useRef(null)
@@ -331,6 +350,9 @@ export default function ToolModal({
     setFilesState(nextFiles)
     setOrganizePlan([])
     setSignState(DEFAULT_SIGN_STATE)
+    setAnnotations([])
+    setFormValues({})
+    setFlattenForms(false)
     resetRunFeedback()
   }
 
@@ -498,13 +520,18 @@ export default function ToolModal({
 
     const inputTotalBytes = files.reduce((sum, f) => sum + (f.size || 0), 0)
     const formData = new FormData()
-    const fieldName = tool.fileFieldName || 'file'
-    if (tool.multiple) {
-      for (const file of files) {
-        formData.append(fieldName, file)
+    if (tool.id === 'compare-pdf') {
+      formData.append('file_a', files[0])
+      formData.append('file_b', files[1])
+    } else {
+      const fieldName = tool.fileFieldName || 'file'
+      if (tool.multiple) {
+        for (const file of files) {
+          formData.append(fieldName, file)
+        }
+      } else if (files.length > 0) {
+        formData.append(fieldName, files[0])
       }
-    } else if (files.length > 0) {
-      formData.append(fieldName, files[0])
     }
 
     for (const param of tool.params || []) {
@@ -536,6 +563,12 @@ export default function ToolModal({
       formData.append('x', String(signState.x ?? 0.65))
       formData.append('y', String(signState.y ?? 0.78))
       formData.append('width', String(signState.width ?? 0.25))
+    }
+
+    if (tool.id === 'annotate-pdf') {
+      formData.append('annotations', JSON.stringify(annotations))
+      formData.append('form_values', JSON.stringify(formValues))
+      formData.append('flatten_forms', flattenForms ? 'true' : 'false')
     }
 
     const controller = new AbortController()
@@ -600,8 +633,37 @@ export default function ToolModal({
     files.length === 1 && files[0].name.toLowerCase().endsWith('.pdf') && !blockedByEncryption
       ? files[0]
       : null
-  const isVisualTool = VISUAL_TOOL_IDS.has(tool.id) && Boolean(activePdfFile)
+  const isVisualTool =
+    (VISUAL_TOOL_IDS.has(tool.id) && Boolean(activePdfFile)) ||
+    (tool.id === 'compare-pdf' && files.length >= 2)
   const metaEntries = Object.entries(pdfInfo?.metadata || {})
+  const resultIsPdf = Boolean(result?.filename?.toLowerCase().endsWith('.pdf'))
+  const chainSuggestions = useMemo(() => {
+    if (!result?.blob || !resultIsPdf || allTools.length === 0) return []
+    return CHAIN_PDF_TARGETS.filter((id) => id !== tool.id)
+      .slice(0, 3)
+      .map((id) => allTools.find((entry) => entry.id === id))
+      .filter(Boolean)
+  }, [result, resultIsPdf, allTools, tool.id])
+
+  function buildOutputFile() {
+    if (!result?.blob) return null
+    return new File([result.blob], result.filename, {
+      type: result.blob.type || 'application/octet-stream',
+    })
+  }
+
+  async function handleRevealFolder() {
+    if (!result?.savedPath) return
+    try {
+      const ok = await revealSavedFile(result.savedPath)
+      if (!ok) {
+        setError(t('modal.revealFailed'))
+      }
+    } catch {
+      setError(t('modal.revealFailed'))
+    }
+  }
 
   return (
     <div
@@ -838,6 +900,32 @@ export default function ToolModal({
             </Suspense>
           )}
 
+          {tool.id === 'compare-pdf' && files.length >= 2 && (
+            <Suspense fallback={null}>
+              <PdfCompareViewer fileA={files[0]} fileB={files[1]} />
+            </Suspense>
+          )}
+
+          {activePdfFile && tool.id === 'annotate-pdf' && (
+            <Suspense fallback={null}>
+              <VisualAnnotateCanvas
+                file={activePdfFile}
+                totalPages={pdfInfo?.pages || 1}
+                annotations={annotations}
+                formValues={formValues}
+                flattenForms={flattenForms}
+                disabled={submitting}
+                onAnnotationsChange={(next) => {
+                  setAnnotations(next)
+                  setResult(null)
+                  setError(null)
+                }}
+                onFormValuesChange={setFormValues}
+                onFlattenFormsChange={setFlattenForms}
+              />
+            </Suspense>
+          )}
+
           {activePdfFile && tool.id === 'clean-metadata-pdf' && pdfInfo && (
             <div className="space-y-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px]">
               <p className="font-medium text-[var(--text-primary)]">{t('modal.metadataPreviewTitle')}</p>
@@ -941,9 +1029,19 @@ export default function ToolModal({
               </div>
               {isZeroRedact && <p className="text-[12px] opacity-90">{t('modal.zeroRedactBody')}</p>}
               {result.savedPath && (
-                <p className="truncate text-[12px] opacity-90" title={result.savedPath}>
-                  {t('modal.savedTo', { path: result.savedPath })}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-[12px] opacity-90" title={result.savedPath}>
+                    {t('modal.savedTo', { path: result.savedPath })}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleRevealFolder}
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    {t('modal.showInFolder')}
+                  </button>
+                </div>
               )}
               {result.cancelled && (
                 <p className="text-[12px]" style={{ color: 'var(--warn-text)' }}>
@@ -954,13 +1052,60 @@ export default function ToolModal({
                 <p className="text-[12px] opacity-90">
                   {tool.id === 'clean-metadata-pdf'
                     ? t('modal.cleanedMetaCount', { count: result.count })
-                    : t('modal.redactedCount', { count: result.count })}
+                    : tool.id === 'ocr-pdf'
+                      ? t('modal.ocrWordCount', { count: result.count })
+                      : tool.id === 'batch-process'
+                        ? t('modal.batchProcessedCount', { count: result.count })
+                        : tool.id === 'compare-pdf'
+                          ? t('modal.compareChangedCount', { count: result.count })
+                          : tool.id === 'annotate-pdf'
+                            ? t('modal.annotateAppliedCount', { count: result.count })
+                            : t('modal.redactedCount', { count: result.count })}
                 </p>
               )}
               {result.notice && (
                 <p className="text-[12px]" style={{ color: 'var(--warn-text)' }}>
                   {result.notice}
                 </p>
+              )}
+              {result.blob && (chainSuggestions.length > 0 || onContinueWithFile) && (
+                <div className="space-y-1.5 border-t border-[var(--border)] pt-2">
+                  <p className="text-[12px] font-medium text-[var(--text-primary)]">
+                    {t('modal.continueWithOutput')}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {chainSuggestions.map((target) => (
+                      <button
+                        key={target.id}
+                        type="button"
+                        onClick={() => {
+                          const outputFile = buildOutputFile()
+                          if (outputFile && onSwitchTool) {
+                            onSwitchTool(target.id, [outputFile])
+                          }
+                        }}
+                        className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+                      >
+                        <ArrowRight className="h-3 w-3" />
+                        {target.title}
+                      </button>
+                    ))}
+                    {onContinueWithFile && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const outputFile = buildOutputFile()
+                          if (outputFile) {
+                            onContinueWithFile(outputFile)
+                          }
+                        }}
+                        className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                      >
+                        {t('modal.openInAllTools')}
+                      </button>
+                    )}
+                  </div>
+                </div>
               )}
             </div>
           )}

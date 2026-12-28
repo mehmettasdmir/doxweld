@@ -12,6 +12,7 @@ from backend.routers import (
     office_to_pdf,
     organize_security,
     other_to_pdf,
+    pdf_advanced,
     pdf_enhance,
     pdf_preview,
     pdf_to_other,
@@ -103,6 +104,7 @@ app.include_router(organize_security.router)
 app.include_router(pdf_tools.router)
 app.include_router(pdf_preview.router)
 app.include_router(pdf_enhance.router)
+app.include_router(pdf_advanced.router)
 app.include_router(updater.router)
 
 FRONTEND_DIST = get_resource_root() / "frontend" / "dist"

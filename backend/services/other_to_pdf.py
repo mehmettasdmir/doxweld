@@ -89,7 +89,43 @@ def _is_safe_resource_url(raw_value: str) -> bool:
 
 _CSS_HEX_ESCAPE_RE = re.compile(r"\\([0-9a-fA-F]{1,6})\s?")
 _CSS_LINE_CONT_RE = re.compile(r"\\\r?\n")
-_CSS_IMAGE_SET_RE = re.compile(r"(?:-webkit-)?image-set\([^)]*\)", re.IGNORECASE)
+_CSS_IMAGE_SET_START_RE = re.compile(r"(?:-(?:webkit|moz)-)?image-set\(|cross-fade\(", re.IGNORECASE)
+
+
+def _strip_css_image_set(css_text: str) -> str:
+    if not css_text:
+        return ""
+    out: list[str] = []
+    pos = 0
+    length = len(css_text)
+    while pos < length:
+        match = _CSS_IMAGE_SET_START_RE.search(css_text, pos)
+        if not match:
+            out.append(css_text[pos:])
+            break
+        out.append(css_text[pos : match.start()])
+        out.append("none")
+        idx = match.end()
+        depth = 1
+        quote: str | None = None
+        while idx < length and depth > 0:
+            ch = css_text[idx]
+            if quote:
+                if ch == "\\":
+                    idx += 2
+                    continue
+                if ch == quote:
+                    quote = None
+            else:
+                if ch in ("'", '"'):
+                    quote = ch
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+            idx += 1
+        pos = idx
+    return "".join(out)
 
 
 def _decode_css_escape(match: re.Match) -> str:
@@ -108,7 +144,7 @@ def _sanitize_css_urls(css_text: str) -> str:
     decoded = _CSS_HEX_ESCAPE_RE.sub(_decode_css_escape, joined)
     decoded = re.sub(r"\\(.)", r"\1", decoded)
     cleaned = _CSS_IMPORT_RE.sub("", decoded)
-    cleaned = _CSS_IMAGE_SET_RE.sub("none", cleaned)
+    cleaned = _strip_css_image_set(cleaned)
 
     def replace_url(match: re.Match) -> str:
         inner = (match.group(2) or "").strip()

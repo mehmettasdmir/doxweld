@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü
 
+## [1.0.5]
+
+- 4 yeni çevrimdışı araç eklendi (**36 → 40 araç**): **OCR (Aranabilir PDF)** (Windows OCR + Tesseract yedeği), **Toplu İşlem** (50 dosyaya kadar ZIP + `_rapor.txt`), **PDF Karşılaştır** (görsel & metin fark raporu) ve **Metin ve Form Doldur** (AcroForm + çizim/düzleştirme).
+- **İşlem zincirleme** (*"Bu çıktıyla devam et"*), doğrulanmış **"Klasörde Göster"**, `--tool` başlatma yönlendirmesi, isteğe bağlı PDF sağ tık menüsü (*Sıkıştır*, *Word'e Dönüştür*, *OCR*) ve `Ctrl+O` dosya açma kısayolu eklendi.
+- İç içe CSS `image-set(...)` / `-moz-image-set(...)` / `cross-fade(...)` temizliği güçlendirildi; PR/main CI akışı, Node 24 Actions sürümleri, `frontend run verify`, `Doxweld.spec` boyut optimizasyonu ve `winget` manifestleri eklendi.
+
 ## [1.0.4]
 
 - Bozuk veya boş PDF yüklendiğinde `? sayfa` yerine açıklayıcı hasarlı dosya uyarısı gösterilmesi sağlandı.

@@ -1,10 +1,22 @@
 async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
   const controller = new AbortController()
+  const externalSignal = options.signal
+  const onExternalAbort = () => controller.abort()
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort()
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true })
+    }
+  }
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     return await fetch(url, { ...options, signal: controller.signal })
   } finally {
     clearTimeout(timer)
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort)
+    }
   }
 }
 
@@ -299,7 +311,7 @@ export async function fetchPdfThumbnails(file, start = 1, limit = 36, width = 20
   return data
 }
 
-export async function fetchPdfPagePreview(file, page = 1, width = 900) {
+export async function fetchPdfPagePreview(file, page = 1, width = 900, signal) {
   const formData = new FormData()
   formData.append('file', file)
   formData.append('page', String(page))
@@ -307,6 +319,7 @@ export async function fetchPdfPagePreview(file, page = 1, width = 900) {
   const response = await fetchWithTimeout('/api/pdf-preview/page', {
     method: 'POST',
     body: formData,
+    signal,
   }, 30000)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
@@ -318,9 +331,9 @@ export async function fetchPdfPagePreview(file, page = 1, width = 900) {
 export async function fetchLaunchFiles() {
   const response = await fetch('/api/desktop/launch-files')
   if (!response.ok) {
-    return []
+    return { files: [], toolId: null }
   }
-  const data = await response.json().catch(() => ({ files: [] }))
+  const data = await response.json().catch(() => ({ files: [], tool_id: null }))
   const items = Array.isArray(data?.files) ? data.files : []
   const loaded = []
   for (const item of items) {
@@ -333,5 +346,50 @@ export async function fetchLaunchFiles() {
     } catch {
     }
   }
-  return loaded
+  return { files: loaded, toolId: data?.tool_id || null }
+}
+
+export async function fetchComparePreview(fileA, fileB, signal) {
+  const formData = new FormData()
+  formData.append('file_a', fileA)
+  formData.append('file_b', fileB)
+  const response = await fetchWithTimeout('/api/pdf-advanced/compare-preview', {
+    method: 'POST',
+    body: formData,
+    signal,
+  }, 60000)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(data.detail || `HTTP ${response.status}`)
+  }
+  return data
+}
+
+export async function fetchPdfFormFields(file, signal) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const response = await fetchWithTimeout('/api/pdf-advanced/form-fields', {
+    method: 'POST',
+    body: formData,
+    signal,
+  }, 30000)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(data.detail || `HTTP ${response.status}`)
+  }
+  return data
+}
+
+export async function revealSavedFile(path) {
+  if (!path) return false
+  if (window.pywebview?.api?.reveal_in_explorer) {
+    const res = await window.pywebview.api.reveal_in_explorer(path)
+    return Boolean(res?.revealed)
+  }
+  const response = await fetchWithTimeout('/api/desktop/reveal', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path }),
+  }, 10000)
+  return response.ok
 }

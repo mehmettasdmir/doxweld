@@ -195,7 +195,7 @@ function Sidebar({
             {updateAvailable ? t('sidebar.updateReady') : t('sidebar.checkUpdates')}
           </span>
           <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
-            v{health?.version || '1.0.4'}
+            v{health?.version || '1.0.5'}
           </span>
         </button>
       </div>

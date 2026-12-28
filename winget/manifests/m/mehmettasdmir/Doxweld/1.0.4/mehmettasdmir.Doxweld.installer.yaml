@@ -1,0 +1,17 @@
+PackageIdentifier: mehmettasdmir.Doxweld
+PackageVersion: 1.0.4
+InstallerType: inno
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+FileExtensions:
+  - pdf
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/mehmettasdmir/doxweld/releases/download/v1.0.4/Doxweld-Setup-1.0.4.exe
+    InstallerSha256: A6BA0D6FBF8A7080E8B0A66DBFCC863278170FB1902B9D872F985469C0128EBE
+ManifestType: installer
+ManifestVersion: 1.9.0

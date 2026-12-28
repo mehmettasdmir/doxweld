@@ -13,7 +13,7 @@ from pathlib import Path
 import uvicorn
 from backend.core.config import TEMP_DIR, get_resource_root
 from backend.core.file_utils import prune_stale_temp_dirs
-from backend.routers.desktop import register_launch_files, register_save_target
+from backend.routers.desktop import register_launch_files, register_save_target, reveal_saved_path
 
 _LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 _LOG_FILE = TEMP_DIR / "doxweld.log"
@@ -62,6 +62,9 @@ class DesktopApi:
         target_path = Path(selection[0] if isinstance(selection, (list, tuple)) else str(selection))
         token = register_save_target(target_path)
         return {"cancelled": False, "token": token, "path": str(target_path)}
+
+    def reveal_in_explorer(self, path: str) -> dict:
+        return {"revealed": bool(reveal_saved_path(path))}
 
 
 def bind_local_socket(preferred: int = 8000) -> tuple[socket.socket, int]:
@@ -210,12 +213,13 @@ def main() -> int:
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--check-gui", action="store_true")
     parser.add_argument("--check-out", type=str, default=None)
+    parser.add_argument("--tool", type=str, default=None)
     parser.add_argument("files", nargs="*")
     args = parser.parse_args()
 
     launch_paths = [Path(raw) for raw in (args.files or []) if Path(raw).is_file()]
     if launch_paths:
-        register_launch_files(launch_paths)
+        register_launch_files(launch_paths, tool_id=args.tool)
 
     try:
         sock, port = bind_local_socket(args.port)

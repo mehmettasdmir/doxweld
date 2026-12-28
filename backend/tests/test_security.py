@@ -187,3 +187,17 @@ def test_redaction_scrubs_annotations_widgets_and_links(tmp_path: Path):
             assert "TOPSECRET" not in str(w.field_value or "")
         for link in page.get_links() or []:
             assert "TOPSECRET" not in str(link.get("uri") or "")
+
+
+def test_nested_css_image_set_fully_stripped():
+    from backend.services.other_to_pdf import _sanitize_offline_html
+
+    html = (
+        '<style>'
+        'body { background-image: image-set(url("https://evil.test/a.png") 1x, "https://evil.test/b.png" 2x); }'
+        '.alt { background-image: -webkit-image-set(url(https://evil.test/c.png) 1x, url(https://evil.test/d.png) 2x); }'
+        '</style>'
+    )
+    sanitized = _sanitize_offline_html(html)
+    assert "evil.test" not in sanitized
+    assert "image-set" not in sanitized.lower()

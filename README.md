@@ -2,7 +2,7 @@
 
 **Türkçe** | [English](README.en.md)
 
-Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **5 kategoride 36 PDF aracını** tek bir uygulamada birleştirir; **33 araç** ek bir program kurulumu gerektirmeden doğrudan çalışır.
+Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **5 kategoride 40 PDF aracını** tek bir uygulamada birleştirir; **37 araç** ek bir program kurulumu gerektirmeden doğrudan çalışır.
 
 ![Doxweld Dark Studio](assets/screenshots/doxweld-dark.png)
 
@@ -15,12 +15,12 @@ Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **
 | **Office'ten PDF'ye (6)** | Word, Excel, PowerPoint, OpenOffice, Publisher *(sınırlı)*, iWork *(sınırlı)* |
 | **Diğerleri PDF'ye (6)** | HTML, Görsel, AutoCAD (DXF / DWG *(sınırlı)*), eBooks (EPUB), DICOM, EPS |
 | **PDF'den Dönüştürün (7)** | Word, Excel, PowerPoint, JPG, PNG, PDF Görüntülerini Çıkarın (ZIP), PDF/A |
-| **Düzen ve Güvenlik (8)** | Birleştir, Böl, **Sayfaları Düzenle** (sürükle-bırak önizleme), Koru (AES-256), Kilidini Aç, **Görsel Sansürle**, **PDF'yi İmzala** (çizim / PNG), **Metadata Temizle** |
-| **PDF Araçları (9)** | Genel Dönüştürücü, Sıkıştır, Sayfaları Sil, Döndür, Düzleştir, Onar, Yazdırmaya Hazır PDF, **Filigran Ekle**, **Sayfa Numarası Ekle** |
+| **Düzen ve Güvenlik (10)** | Birleştir, Böl, **Sayfaları Düzenle** (sürükle-bırak önizleme), Koru (AES-256), Kilidini Aç, **Görsel Sansürle**, **PDF'yi İmzala** (çizim / PNG), **Metadata Temizle**, **PDF Karşılaştır** (görsel & metin fark raporu), **Metin ve Form Doldur** |
+| **PDF Araçları (11)** | Genel Dönüştürücü, Sıkıştır, Sayfaları Sil, Döndür, Düzleştir, Onar, Yazdırmaya Hazır PDF, **Filigran Ekle**, **Sayfa Numarası Ekle**, **OCR (Aranabilir PDF)**, **Toplu İşlem** (ZIP) |
 
-- **Çift Tema & Çift Dil:** **Dark Studio** (koyu) ve **Daylight Paper** (açık) temaları, **TR / EN** arayüz, Kategori Matrisi ve Detaylı Kart görünümleri.
-- **Akıllı Dosya Akışı:** Ana ekrana bırakılan dosya, uyumlu herhangi bir araca tıklandığında otomatik olarak aktarılır; tekrar dosya seçmen gerekmez.
-- **Windows Entegrasyonu:** Kurulum sihirbazında isteğe bağlı sağ tık *"Doxweld ile Aç"* menüsü (`HKCU`, yönetici izni gerektirmez).
+- **Çift Tema & Çift Dil:** **Dark Studio** (koyu) ve **Daylight Paper** (açık) temaları, **TR / EN** arayüz.
+- **Akıllı Dosya Akışı ve İşlem Zincirleme:** Ana ekrana bırakılan dosya uyumlu araçlara otomatik aktarılır; işlem bittiğinde tek tıkla **"Bu çıktıyla devam et"** ile sonraki araca geçilir veya **"Klasörde Göster"** ile Windows Gezgini'nde açılır.
+- **Kısayollar & Windows Entegrasyonu:** `Ctrl+K` arama, `Ctrl+O` dosya seçme; kurulum sihirbazında isteğe bağlı PDF sağ tık menüsü (*Doxweld ile Aç*, *PDF'yi Sıkıştır*, *Word'e Dönüştür*, *OCR*) (`HKCU`, yönetici izni gerektirmez).
 
 ## Gizlilik ve Güvenlik
 
@@ -32,7 +32,7 @@ Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **
 ## Kurulum (Windows x64)
 
 ### Kurulum Sihirbazı (Önerilen)
-1. [Releases sayfasından](https://github.com/mehmettasdmir/doxweld/releases/latest) `Doxweld-Setup-1.0.4.exe` (`~52 MB`) dosyasını indirin.
+1. [Releases sayfasından](https://github.com/mehmettasdmir/doxweld/releases/latest) `Doxweld-Setup-1.0.5.exe` (`~52 MB`) dosyasını indirin.
 2. Türkçe veya İngilizce kurulum dilini seçin; isterseniz **Ghostscript**, **LibreOffice** veya **sağ tık menüsü** seçeneklerini işaretleyebilirsiniz.
 3. Uygulama `%LOCALAPPDATA%\Programs\Doxweld` klasörüne kurulur ve kurulum bitince açılır.
 
@@ -46,14 +46,16 @@ Derlemeler henüz kod imzası ile imzalanmadığı için ilk çalıştırmada **
 İndirdiğiniz dosyanın bütünlüğünü `SHA256SUMS.txt` ile doğrulamak için PowerShell'de şu komutları çalıştırın:
 
 ```powershell
-Get-FileHash .\Doxweld-Setup-1.0.4.exe -Algorithm SHA256
+Get-FileHash .\Doxweld-Setup-1.0.5.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
 `Get-FileHash` çıktısındaki SHA-256 değeri ile `SHA256SUMS.txt` içindeki aynı dosya adına ait değer **birebir aynı olmalıdır**; eşleşmiyorsa dosyayı çalıştırmayın.
 
 ### İsteğe Bağlı Sistem Araçları ve Sınırlı Format Notu
-**36 aracın 33'ü** ek kurulum olmadan doğrudan çalışır.
+**40 aracın 37'si** ek kurulum olmadan doğrudan çalışır.
+
+- **Çevrimdışı OCR:** Yerleşik **Windows OCR** dil paketlerini (`tr`, `en`) kullanır; yoksa sistemdeki **Tesseract OCR** yedek olarak devreye girer.
 
 Office dönüştürmelerinde motor öncelik sırası şu şekildedir: **LibreOffice → MS Office COM → Gelişmiş Yerleşik Python**.
 
@@ -61,6 +63,8 @@ Office dönüştürmelerinde motor öncelik sırası şu şekildedir: **LibreOff
 - **Yalnızca LibreOffice:** Publisher (`.pub`), iWork (`.pages`, `.numbers`, `.key`) ve AutoCAD `.dwg` dosyaları için LibreOffice gereklidir.
   > **Sınırlı destek:** `.dwg`, Publisher (`.pub`) ve iWork dönüşümleri tamamen LibreOffice'in içe aktarma desteğine bağlıdır; karmaşık katmanlı veya özel şablonlu dosyalarda mizanpaj kayıpları yaşanabilir. AutoCAD çizimleri için mümkünse **`.dxf`** formatını tercih edin.
 - **Ghostscript:** EPS → PDF için zorunludur; PDF/A, sıkıştırma, onarım ve CMYK baskı profillerinde gelişmiş motor olarak kullanılır.
+
+- **winget manifestleri:** `winget/manifests/m/mehmettasdmir/Doxweld/` altında sürüm manifestleri ve `scripts/update_winget_manifest.py` yardımcı betiği yer alır.
 
 ## Geliştirici Kurulumu
 
@@ -88,7 +92,7 @@ backend\.venv\Scripts\python.exe build_app.py --mode onedir
 backend\.venv\Scripts\python.exe build_app.py --mode onefile
 backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/doxweld
 ```
-- `--mode onedir`: `dist\Doxweld\Doxweld.exe` klasör derlemesini (`_internal\` dahil), Inno Setup kuruluysa `dist\Doxweld-Setup-1.0.4.exe` kurucusunu ve `dist\SHA256SUMS.txt` dosyasını üretir.
+- `--mode onedir`: `dist\Doxweld\Doxweld.exe` klasör derlemesini (`_internal\` dahil), Inno Setup kuruluysa `dist\Doxweld-Setup-1.0.5.exe` kurucusunu ve `dist\SHA256SUMS.txt` dosyasını üretir.
 - `--mode onefile`: Tek dosyalı taşınabilir `dist\Doxweld.exe` dosyasını, bunu içeren `dist\Doxweld-Windows-x64.zip` arşivini ve `dist\SHA256SUMS.txt` dosyasını üretir.
 - `--mode all --repo mehmettasdmir/doxweld`: Hem kurulum sihirbazını (`onedir` + Inno Setup) hem de tek dosyalı taşınabilir ZIP paketini (`onefile`) üretir, birleşik `dist\SHA256SUMS.txt` yazar ve güncelleme repo bilgisini pakete gömer.
 
@@ -97,8 +101,8 @@ backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/do
 `v*` etiketi gönderildiğinde GitHub Actions otomatik olarak testleri çalıştırır ve kurulum sihirbazı, taşınabilir ZIP ve `SHA256SUMS.txt` dosyalarını Releases sayfasına yükler:
 
 ```powershell
-git tag v1.0.4
-git push origin main v1.0.4
+git tag v1.0.5
+git push origin main v1.0.5
 ```
 
 ## Lisans

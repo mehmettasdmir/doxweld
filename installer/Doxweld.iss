@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.0.4"
+  #define AppVersion "1.0.5"
 #endif
 #define AppName "Doxweld"
 #define AppPublisher "Doxweld"
@@ -39,8 +39,8 @@ turkish.TypeFull=Tam Kurulum (Doxweld + Ghostscript + LibreOffice)
 english.TypeFull=Full Install (Doxweld + Ghostscript + LibreOffice)
 turkish.TypeCustom=Özel Kurulum
 english.TypeCustom=Custom Installation
-turkish.CompCore=Doxweld Çekirdek Uygulaması (33/36 araç çevrimdışı hazır)
-english.CompCore=Doxweld Core Application (33/36 tools ready offline)
+turkish.CompCore=Doxweld Çekirdek Uygulaması (37/40 araç çevrimdışı hazır)
+english.CompCore=Doxweld Core Application (37/40 tools ready offline)
 turkish.CompGhostscript=Ghostscript (İsteğe bağlı: EPS, ISO PDF/A, CMYK, güçlü sıkıştırma)
 english.CompGhostscript=Ghostscript (Optional: EPS, ISO PDF/A, CMYK, strong compression)
 turkish.CompLibreOffice=LibreOffice (İsteğe bağlı: Publisher, iWork, DWG ve eski Office)
@@ -51,6 +51,12 @@ turkish.TaskContextMenu=Windows sağ tık menüsüne "Doxweld ile Aç" ekle
 english.TaskContextMenu=Add "Open with Doxweld" to Windows right-click menu
 turkish.ContextMenuOpen=Doxweld ile Aç
 english.ContextMenuOpen=Open with Doxweld
+turkish.ContextMenuCompress=Doxweld: PDF'yi Sıkıştır
+english.ContextMenuCompress=Doxweld: Compress PDF
+turkish.ContextMenuWord=Doxweld: Word'e Dönüştür
+english.ContextMenuWord=Doxweld: Convert to Word
+turkish.ContextMenuOcr=Doxweld: OCR (Aranabilir PDF)
+english.ContextMenuOcr=Doxweld: OCR (Searchable PDF)
 turkish.LaunchProgram=Doxweld uygulamasını şimdi başlat
 english.LaunchProgram=Launch Doxweld now
 turkish.StatusGhostscript=Ghostscript sessiz olarak kuruluyor (winget)...
@@ -76,6 +82,15 @@ Name: "contextmenu"; Description: "{cm:TaskContextMenu}"
 Root: HKCU; Subkey: "Software\Classes\*\shell\Doxweld"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuOpen}"; Tasks: contextmenu; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\*\shell\Doxweld"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\*\shell\Doxweld\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldCompress"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuCompress}"; Tasks: contextmenu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldCompress"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldCompress\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --tool compress-pdf ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldWord"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuWord}"; Tasks: contextmenu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldWord"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldWord\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --tool pdf-to-word ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldOcr"; ValueType: string; ValueName: ""; ValueData: "{cm:ContextMenuOcr}"; Tasks: contextmenu; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldOcr"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\DoxweldOcr\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --tool ocr-pdf ""%1"""; Tasks: contextmenu
 
 [Files]
 Source: "..\dist\Doxweld\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Components: core

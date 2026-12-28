@@ -8,10 +8,12 @@ export default function CommandBar({
   query,
   onQueryChange,
   searchInputRef,
+  fileInputRef,
   onPickFiles,
 }) {
   const { t } = useI18n()
-  const fileRef = useRef(null)
+  const localFileRef = useRef(null)
+  const fileRef = fileInputRef || localFileRef
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-[var(--border)] bg-[var(--bg-canvas)] px-4">

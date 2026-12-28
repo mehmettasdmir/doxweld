@@ -1,0 +1,23 @@
+PackageIdentifier: mehmettasdmir.Doxweld
+PackageVersion: 1.0.4
+PackageLocale: tr-TR
+Publisher: mehmettasdmir
+PublisherUrl: https://github.com/mehmettasdmir/doxweld
+PackageName: Doxweld
+PackageUrl: https://github.com/mehmettasdmir/doxweld
+License: AGPL-3.0
+LicenseUrl: https://github.com/mehmettasdmir/doxweld/blob/main/LICENSE
+ShortDescription: 40 araçlı, çevrimdışı ve reklamsız Windows masaüstü PDF stüdyosu.
+Description: Doxweld; belge dönüştürme, OCR, toplu işlem, karşılaştırma, metin/form doldurma, düzenleme ve güvenlik araçlarını tek uygulamada sunan çevrimdışı bir PDF stüdyosudur.
+Tags:
+  - pdf
+  - donusturucu
+  - ocr
+  - birlestir
+  - bol
+  - sikistir
+  - sansur
+  - cevrimdisi
+ReleaseNotesUrl: https://github.com/mehmettasdmir/doxweld/releases/tag/v1.0.4
+ManifestType: locale
+ManifestVersion: 1.9.0

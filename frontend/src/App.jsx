@@ -105,6 +105,7 @@ export default function App() {
   const [theme, setTheme] = useState(loadTheme)
   const dragDepthRef = useRef(0)
   const searchInputRef = useRef(null)
+  const fileInputRef = useRef(null)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -181,10 +182,15 @@ export default function App() {
   useEffect(() => {
     loadHealth(false)
     fetchLaunchFiles()
-      .then((incoming) => {
-        if (incoming.length > 0) {
-          handleQuickDropFiles(incoming)
+      .then(({ files: incoming, toolId }) => {
+        if (!incoming || incoming.length === 0) return
+        if (toolId && TOOLS.some((entry) => entry.id === toolId)) {
+          setQuickDropFile(null)
+          setModalInitialFiles(incoming)
+          setSelectedToolId(toolId)
+          return
         }
+        handleQuickDropFiles(incoming)
       })
       .catch(() => {})
   }, [])
@@ -218,6 +224,10 @@ export default function App() {
         if (selectedTool) return
         event.preventDefault()
         searchInputRef.current?.focus()
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
+        if (selectedTool) return
+        event.preventDefault()
+        fileInputRef.current?.click()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
@@ -354,6 +364,15 @@ export default function App() {
     [localizedTools],
   )
 
+  const handleContinueWithFile = useCallback((outputFile) => {
+    if (!outputFile) return
+    setSelectedToolId(null)
+    setModalInitialFiles([])
+    setActiveCategory('all')
+    setQuery('')
+    setQuickDropFile(outputFile)
+  }, [])
+
   const handleSelectToolById = useCallback(
     (toolId) => {
       const found = localizedTools.find((tool) => tool.id === toolId)
@@ -407,6 +426,7 @@ export default function App() {
           query={query}
           onQueryChange={setQuery}
           searchInputRef={searchInputRef}
+          fileInputRef={fileInputRef}
           onPickFiles={handleQuickDropFiles}
         />
 
@@ -456,11 +476,13 @@ export default function App() {
           <ToolModal
             key={`${selectedTool.id}-${modalInitialFiles.length}-${modalInitialFiles[0]?.name || ''}`}
             tool={selectedTool}
+            allTools={localizedTools}
             health={health}
             initialFiles={modalInitialFiles}
             onJobComplete={handleJobComplete}
             onRefreshHealth={handleRefreshHealth}
             onSwitchTool={handleSwitchTool}
+            onContinueWithFile={handleContinueWithFile}
             onClose={() => {
               setSelectedToolId(null)
               setModalInitialFiles([])
@@ -474,7 +496,7 @@ export default function App() {
           <UpdateModal
             open={updateModalOpen}
             onClose={() => setUpdateModalOpen(false)}
-            currentVersion={health?.version || '1.0.4'}
+            currentVersion={health?.version || '1.0.5'}
             autoCheckEnabled={autoCheckUpdates}
             onToggleAutoCheck={handleToggleAutoCheckUpdates}
             initialInfo={updateInfo}
