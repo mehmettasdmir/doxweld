@@ -170,7 +170,7 @@ export default function UpdateModal({
     }
   }
 
-  const versionLabel = config?.current_version || currentVersion || '1.0.3'
+  const versionLabel = config?.current_version || currentVersion || '1.0.4'
   const repoLabel = info?.repo || config?.repo || ''
   const unconfigured = info ? !info.configured : config ? !config.configured : false
   const isBusy = downloadState.status === 'downloading' || downloadState.status === 'verifying'
@@ -213,7 +213,7 @@ export default function UpdateModal({
           </button>
         </div>
 
-        <div className="space-y-4 overflow-y-auto p-4">
+        <div className="space-y-4 overflow-y-auto overflow-x-hidden p-4">
           <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] px-3 py-2 text-[13px] text-[var(--text-secondary)]">
             {t('updater.privacyNote')}
           </div>
@@ -239,16 +239,16 @@ export default function UpdateModal({
           )}
 
           {checkError && (
-            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-[4px] px-3 py-2 text-[13px]">
+            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-[4px] px-3 py-2 text-[13px] break-words [overflow-wrap:anywhere]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{checkError}</span>
+              <span className="min-w-0">{checkError}</span>
             </div>
           )}
 
           {downloadState.status === 'error' && downloadState.error && (
-            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-[4px] px-3 py-2 text-[13px]">
+            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-[4px] px-3 py-2 text-[13px] break-words [overflow-wrap:anywhere]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{downloadState.error}</span>
+              <span className="min-w-0">{downloadState.error}</span>
             </div>
           )}
 

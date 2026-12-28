@@ -5,6 +5,7 @@ from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
     ensure_extension,
+    map_service_error,
     save_upload,
 )
 from backend.services.pdf_to_other import (
@@ -43,7 +44,7 @@ async def word_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Word dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "Word dönüştürme hatası") from exc
 
 
 @router.post("/excel")
@@ -68,7 +69,7 @@ async def excel_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Excel dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "Excel dönüştürme hatası") from exc
 
 
 @router.post("/powerpoint")
@@ -96,7 +97,7 @@ async def powerpoint_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"PowerPoint dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "PowerPoint dönüştürme hatası") from exc
 
 
 @router.post("/jpg")
@@ -121,7 +122,7 @@ async def jpg_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"JPG dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "JPG dönüştürme hatası") from exc
 
 
 @router.post("/png")
@@ -145,7 +146,7 @@ async def png_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"PNG dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "PNG dönüştürme hatası") from exc
 
 
 @router.post("/extract-images")
@@ -166,7 +167,7 @@ async def extract_images_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Görüntü çıkarma hatası: {exc}") from exc
+        raise map_service_error(exc, "Görüntü çıkarma hatası") from exc
 
 
 @router.post("/pdfa")
@@ -190,4 +191,4 @@ async def pdfa_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"PDF/A dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "PDF/A dönüştürme hatası") from exc

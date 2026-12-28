@@ -6,6 +6,7 @@ from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
     ensure_extension,
+    map_service_error,
     save_upload,
 )
 from backend.services.pdf_tools import (
@@ -43,7 +44,7 @@ async def compress_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Sıkıştırma hatası: {exc}") from exc
+        raise map_service_error(exc, "Sıkıştırma hatası") from exc
 
 
 @router.post("/delete-pages")
@@ -66,7 +67,7 @@ async def delete_pages_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Sayfa silme hatası: {exc}") from exc
+        raise map_service_error(exc, "Sayfa silme hatası") from exc
 
 
 @router.post("/rotate")
@@ -90,7 +91,7 @@ async def rotate_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Döndürme hatası: {exc}") from exc
+        raise map_service_error(exc, "Döndürme hatası") from exc
 
 
 @router.post("/flatten")
@@ -114,7 +115,7 @@ async def flatten_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Düzleştirme hatası: {exc}") from exc
+        raise map_service_error(exc, "Düzleştirme hatası") from exc
 
 
 @router.post("/repair")
@@ -135,7 +136,7 @@ async def repair_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Onarım hatası: {exc}") from exc
+        raise map_service_error(exc, "Onarım hatası") from exc
 
 
 @router.post("/print-ready")
@@ -160,7 +161,7 @@ async def print_ready_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Yazdırmaya hazırlama hatası: {exc}") from exc
+        raise map_service_error(exc, "Yazdırmaya hazırlama hatası") from exc
 
 
 @router.post("/inspect")
@@ -176,7 +177,7 @@ async def inspect_endpoint(file: UploadFile = File(...)):
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"PDF inceleme hatası: {exc}") from exc
+        raise map_service_error(exc, "PDF inceleme hatası") from exc
     finally:
         cleanup_dir(job_dir)
 
@@ -210,4 +211,4 @@ async def convert_general_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Genel dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "Genel dönüştürme hatası") from exc

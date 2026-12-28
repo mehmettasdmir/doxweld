@@ -4,6 +4,7 @@ from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
     ensure_extension,
+    map_service_error,
     save_upload,
 )
 from backend.services.pdf_preview import render_pdf_page, render_pdf_thumbnails
@@ -28,7 +29,7 @@ async def thumbnails_endpoint(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Önizleme hatası: {exc}") from exc
+        raise map_service_error(exc, "Önizleme hatası") from exc
     finally:
         cleanup_dir(job_dir)
 
@@ -49,6 +50,6 @@ async def page_preview_endpoint(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Sayfa önizleme hatası: {exc}") from exc
+        raise map_service_error(exc, "Sayfa önizleme hatası") from exc
     finally:
         cleanup_dir(job_dir)

@@ -32,7 +32,7 @@ Windows için çevrimdışı çalışan, reklamsız masaüstü PDF stüdyosu. **
 ## Kurulum (Windows x64)
 
 ### Kurulum Sihirbazı (Önerilen)
-1. [Releases sayfasından](https://github.com/mehmettasdmir/doxweld/releases/latest) `Doxweld-Setup-1.0.3.exe` (`~52 MB`) dosyasını indirin.
+1. [Releases sayfasından](https://github.com/mehmettasdmir/doxweld/releases/latest) `Doxweld-Setup-1.0.4.exe` (`~52 MB`) dosyasını indirin.
 2. Türkçe veya İngilizce kurulum dilini seçin; isterseniz **Ghostscript**, **LibreOffice** veya **sağ tık menüsü** seçeneklerini işaretleyebilirsiniz.
 3. Uygulama `%LOCALAPPDATA%\Programs\Doxweld` klasörüne kurulur ve kurulum bitince açılır.
 
@@ -46,7 +46,7 @@ Derlemeler henüz kod imzası ile imzalanmadığı için ilk çalıştırmada **
 İndirdiğiniz dosyanın bütünlüğünü `SHA256SUMS.txt` ile doğrulamak için PowerShell'de şu komutları çalıştırın:
 
 ```powershell
-Get-FileHash .\Doxweld-Setup-1.0.3.exe -Algorithm SHA256
+Get-FileHash .\Doxweld-Setup-1.0.4.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -88,7 +88,7 @@ backend\.venv\Scripts\python.exe build_app.py --mode onedir
 backend\.venv\Scripts\python.exe build_app.py --mode onefile
 backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/doxweld
 ```
-- `--mode onedir`: `dist\Doxweld\Doxweld.exe` klasör derlemesini (`_internal\` dahil), Inno Setup kuruluysa `dist\Doxweld-Setup-1.0.3.exe` kurucusunu ve `dist\SHA256SUMS.txt` dosyasını üretir.
+- `--mode onedir`: `dist\Doxweld\Doxweld.exe` klasör derlemesini (`_internal\` dahil), Inno Setup kuruluysa `dist\Doxweld-Setup-1.0.4.exe` kurucusunu ve `dist\SHA256SUMS.txt` dosyasını üretir.
 - `--mode onefile`: Tek dosyalı taşınabilir `dist\Doxweld.exe` dosyasını, bunu içeren `dist\Doxweld-Windows-x64.zip` arşivini ve `dist\SHA256SUMS.txt` dosyasını üretir.
 - `--mode all --repo mehmettasdmir/doxweld`: Hem kurulum sihirbazını (`onedir` + Inno Setup) hem de tek dosyalı taşınabilir ZIP paketini (`onefile`) üretir, birleşik `dist\SHA256SUMS.txt` yazar ve güncelleme repo bilgisini pakete gömer.
 
@@ -97,8 +97,8 @@ backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/do
 `v*` etiketi gönderildiğinde GitHub Actions otomatik olarak testleri çalıştırır ve kurulum sihirbazı, taşınabilir ZIP ve `SHA256SUMS.txt` dosyalarını Releases sayfasına yükler:
 
 ```powershell
-git tag v1.0.3
-git push origin main v1.0.3
+git tag v1.0.4
+git push origin main v1.0.4
 ```
 
 ## Lisans

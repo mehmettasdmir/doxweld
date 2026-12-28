@@ -213,10 +213,10 @@ export default function ToolModal({
       inspectPdf(files[0])
         .then((info) => {
           if (!active) return
-          if (info) {
-            setPdfInfo(info)
-          } else {
+          if (!info || info.corrupt || (!info.encrypted && info.pages == null)) {
             setInspectError(true)
+          } else {
+            setPdfInfo(info)
           }
         })
         .catch(() => {
@@ -652,9 +652,9 @@ export default function ToolModal({
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          <div className="flex-1 space-y-4 overflow-y-auto overflow-x-hidden p-4">
           {missingRequired && (
-            <div role="alert" className="studio-badge-warn flex flex-col gap-2 rounded-[4px] p-3 text-[13px]">
+            <div role="alert" className="studio-badge-warn flex flex-col gap-2 rounded-[4px] p-3 text-[13px] break-words [overflow-wrap:anywhere]">
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
@@ -682,14 +682,14 @@ export default function ToolModal({
           )}
 
           {!missingRequired && missingOptionalOffice && (
-            <div className="flex items-start gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px] text-[var(--text-secondary)]">
+            <div className="flex items-start gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px] text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{t('modal.missingOptionalOfficeNote')}</p>
             </div>
           )}
 
           {!missingRequired && missingOptional && (
-            <div className="flex items-start gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px] text-[var(--text-secondary)]">
+            <div className="flex items-start gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px] text-[var(--text-secondary)] break-words [overflow-wrap:anywhere]">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{t('modal.missingOptionalNote', { label: optionalLabel })}</p>
             </div>
@@ -711,15 +711,15 @@ export default function ToolModal({
           )}
 
           {!inspecting && inspectError && (
-            <div className="studio-badge-warn flex items-center gap-2 rounded-[4px] px-3 py-2 text-[13px]">
+            <div className="studio-badge-warn flex items-center gap-2 rounded-[4px] px-3 py-2 text-[13px] break-words [overflow-wrap:anywhere]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('modal.inspectError')}</span>
+              <span className="min-w-0">{t('modal.inspectError')}</span>
             </div>
           )}
 
           {!inspecting && pdfInfo && (
             <div
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-[4px] px-3 py-2 text-[13px] ${
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-[4px] px-3 py-2 text-[13px] break-words [overflow-wrap:anywhere] ${
                 blockedByEncryption
                   ? 'studio-badge-warn'
                   : 'border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-secondary)]'
@@ -896,7 +896,7 @@ export default function ToolModal({
           )}
 
           {error && (
-            <div role="alert" className="studio-badge-err rounded-[4px] p-3 text-[13px]">
+            <div role="alert" className="studio-badge-err rounded-[4px] p-3 text-[13px] break-words [overflow-wrap:anywhere]">
               {error}
             </div>
           )}
@@ -905,7 +905,7 @@ export default function ToolModal({
             <div
               role="status"
               aria-live="polite"
-              className={`space-y-2 rounded-[4px] p-3 text-[13px] ${
+              className={`space-y-2 rounded-[4px] p-3 text-[13px] break-words [overflow-wrap:anywhere] ${
                 isZeroRedact ? 'studio-badge-warn' : 'studio-badge-ok'
               }`}
             >

@@ -165,3 +165,52 @@ def test_updater_install_returns_will_exit(tmp_path: Path):
         res = updater_router.updater_install()
     assert res["launched"] is True
     assert "will_exit" in res
+
+
+def test_corrupt_pdf_word_endpoint_returns_clean_400_without_temp_path():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    client = TestClient(app)
+    res = client.post(
+        "/api/pdf-to-other/word",
+        files={"file": ("a.pdf", b"x", "application/pdf")},
+    )
+    assert res.status_code == 400
+    detail = res.json()["detail"]
+    assert "geçersiz" in detail.lower() or "bozuk" in detail.lower()
+    assert "Temp" not in detail
+    assert "AppData" not in detail
+    assert "Doxweld\\" not in detail
+
+
+def test_corrupt_pdf_inspect_endpoint_flags_corrupt():
+    from fastapi.testclient import TestClient
+    from backend.main import app
+
+    client = TestClient(app)
+    res = client.post(
+        "/api/pdf-tools/inspect",
+        files={"file": ("a.pdf", b"x", "application/pdf")},
+    )
+    assert res.status_code == 200
+    data = res.json()
+    assert data["corrupt"] is True
+    assert data["pages"] is None
+    assert data["encrypted"] is False
+
+
+def test_sanitize_error_text_strips_windows_temp_path():
+    from backend.core.file_utils import sanitize_error_text
+
+    raw = (
+        "Failed to open file "
+        "'C:\\\\Users\\\\mdmeh\\\\AppData\\\\Local\\\\Temp\\\\Doxweld\\\\871beecb303642579604c28f0ab1f124\\\\a.pdf' "
+        "as type pdf."
+    )
+    cleaned = sanitize_error_text(raw)
+    assert "C:\\" not in cleaned
+    assert "AppData" not in cleaned
+    assert "Temp" not in cleaned
+    assert "871beecb303642579604c28f0ab1f124" not in cleaned
+    assert "'a.pdf'" in cleaned

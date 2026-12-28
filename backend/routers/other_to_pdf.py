@@ -8,6 +8,7 @@ from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
     ensure_extension,
+    map_service_error,
     save_upload,
 )
 from backend.services.other_to_pdf import (
@@ -49,7 +50,7 @@ async def html_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"HTML dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "HTML dönüştürme hatası") from exc
 
 
 @router.post("/image")
@@ -81,7 +82,7 @@ async def image_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Görsel dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "Görsel dönüştürme hatası") from exc
 
 
 @router.post("/autocad")
@@ -104,7 +105,7 @@ async def autocad_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"AutoCAD dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "AutoCAD dönüştürme hatası") from exc
 
 
 @router.post("/ebook")
@@ -124,7 +125,7 @@ async def ebook_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"eBook dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "eBook dönüştürme hatası") from exc
 
 
 @router.post("/dicom")
@@ -144,7 +145,7 @@ async def dicom_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"DICOM dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "DICOM dönüştürme hatası") from exc
 
 
 @router.post("/eps")
@@ -167,4 +168,4 @@ async def eps_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"EPS dönüştürme hatası: {exc}") from exc
+        raise map_service_error(exc, "EPS dönüştürme hatası") from exc

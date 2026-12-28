@@ -8,6 +8,7 @@ from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
     ensure_extension,
+    map_service_error,
     save_upload,
 )
 from backend.services.organize_security import (
@@ -48,7 +49,7 @@ async def merge_endpoint(files: list[UploadFile] = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Birleştirme hatası: {exc}") from exc
+        raise map_service_error(exc, "Birleştirme hatası") from exc
 
 
 @router.post("/split")
@@ -73,7 +74,7 @@ async def split_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Bölme hatası: {exc}") from exc
+        raise map_service_error(exc, "Bölme hatası") from exc
 
 
 @router.post("/protect")
@@ -107,7 +108,7 @@ async def protect_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Şifreleme hatası: {exc}") from exc
+        raise map_service_error(exc, "Şifreleme hatası") from exc
 
 
 @router.post("/unlock")
@@ -130,7 +131,7 @@ async def unlock_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Kilit açma hatası: {exc}") from exc
+        raise map_service_error(exc, "Kilit açma hatası") from exc
 
 
 @router.post("/redact")
@@ -178,7 +179,7 @@ async def redact_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Sansürleme hatası: {exc}") from exc
+        raise map_service_error(exc, "Sansürleme hatası") from exc
 
 
 @router.post("/organize")
@@ -207,4 +208,4 @@ async def organize_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Sayfa düzenleme hatası: {exc}") from exc
+        raise map_service_error(exc, "Sayfa düzenleme hatası") from exc

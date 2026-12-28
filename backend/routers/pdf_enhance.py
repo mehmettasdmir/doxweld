@@ -6,6 +6,7 @@ from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
     ensure_extension,
+    map_service_error,
     save_upload,
 )
 from backend.services.pdf_enhance import (
@@ -77,7 +78,7 @@ async def sign_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"İmzalama hatası: {exc}") from exc
+        raise map_service_error(exc, "İmzalama hatası") from exc
 
 
 @router.post("/watermark")
@@ -117,7 +118,7 @@ async def watermark_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Filigran hatası: {exc}") from exc
+        raise map_service_error(exc, "Filigran hatası") from exc
 
 
 @router.post("/page-numbers")
@@ -157,7 +158,7 @@ async def page_numbers_endpoint(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Sayfa numarası hatası: {exc}") from exc
+        raise map_service_error(exc, "Sayfa numarası hatası") from exc
 
 
 @router.post("/clean-metadata")
@@ -183,4 +184,4 @@ async def clean_metadata_endpoint(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"Metadata temizleme hatası: {exc}") from exc
+        raise map_service_error(exc, "Metadata temizleme hatası") from exc

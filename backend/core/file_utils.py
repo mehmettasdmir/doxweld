@@ -4,12 +4,13 @@ import shutil
 import time
 import uuid
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from urllib.parse import quote
 from fastapi import HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 from backend.core.config import MAX_UPLOAD_MB, TEMP_DIR
+from backend.core.exceptions import ExternalToolMissingError
 
 _WINDOWS_RESERVED = {
     "CON",
@@ -20,6 +21,9 @@ _WINDOWS_RESERVED = {
     *(f"LPT{i}" for i in range(1, 10)),
 }
 _XML_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+_WIN_QUOTED_PATH_RE = re.compile(r"(?P<q>['\"])(?P<p>[A-Za-z]:\\[^'\"<>|\r\n]+)(?P=q)")
+_WIN_PATH_RE = re.compile(r"[A-Za-z]:\\[^\s'\"<>|]+")
+_POSIX_PATH_RE = re.compile(r"(?<![A-Za-z0-9:/])/(?:tmp|var|home|Users|root|opt|etc|private)/[^\s'\"<>|]+")
 
 
 MAX_UPLOAD_FILES = 100
@@ -277,3 +281,65 @@ def ensure_extension(path: Path, allowed: set[str], label: str) -> None:
     if path.suffix.lower() not in allowed:
         supported = ", ".join(sorted(allowed))
         raise ValueError(f"{label} için desteklenmeyen dosya formatı: {path.suffix or 'yok'}. Desteklenenler: {supported}")
+
+
+def sanitize_error_text(message: str) -> str:
+    text = str(message or "").strip()
+    if not text:
+        return "Beklenmeyen bir hata oluştu."
+
+    def _win_basename(raw: str) -> str:
+        normalized = raw.replace("\\\\", "\\").rstrip(".,;:)")
+        return PureWindowsPath(normalized).name or "dosya"
+
+    def _replace_win_quoted(match: re.Match) -> str:
+        quote_char = match.group("q")
+        raw = match.group("p")
+        stripped = raw.rstrip(".,;:)")
+        trailing = raw[len(stripped):]
+        return f"{quote_char}{_win_basename(raw)}{trailing}{quote_char}"
+
+    def _replace_win(match: re.Match) -> str:
+        raw = match.group(0)
+        stripped = raw.rstrip(".,;:)")
+        trailing = raw[len(stripped):]
+        return f"{_win_basename(raw)}{trailing}"
+
+    def _replace_posix(match: re.Match) -> str:
+        raw = match.group(0)
+        stripped = raw.rstrip(".,;:)")
+        trailing = raw[len(stripped):]
+        return f"{PurePosixPath(stripped).name or 'dosya'}{trailing}"
+
+    text = _WIN_QUOTED_PATH_RE.sub(_replace_win_quoted, text)
+    text = _WIN_PATH_RE.sub(_replace_win, text)
+    text = _POSIX_PATH_RE.sub(_replace_posix, text)
+    return text
+
+
+def map_service_error(exc: Exception, fallback_prefix: str) -> HTTPException:
+    if isinstance(exc, HTTPException):
+        return exc
+    if isinstance(exc, ExternalToolMissingError):
+        return HTTPException(status_code=503, detail=sanitize_error_text(str(exc)))
+    if isinstance(exc, ValueError):
+        return HTTPException(status_code=400, detail=sanitize_error_text(str(exc)))
+
+    import pikepdf
+    import pymupdf as fitz
+    from PIL import UnidentifiedImageError
+
+    if isinstance(exc, (fitz.EmptyFileError, fitz.FileDataError, pikepdf.PdfError)):
+        return HTTPException(
+            status_code=400,
+            detail="PDF dosyası geçersiz, boş veya bozuk görünüyor.",
+        )
+    if isinstance(exc, UnidentifiedImageError):
+        return HTTPException(
+            status_code=400,
+            detail="Görsel dosyası geçersiz veya bozuk görünüyor.",
+        )
+    return HTTPException(
+        status_code=500,
+        detail=f"{fallback_prefix}: {sanitize_error_text(str(exc))}",
+    )

@@ -74,6 +74,21 @@ jobs:
             dist/Doxweld-Windows-x64.zip
             dist/SHA256SUMS.txt
 
+      - name: Extract release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v')
+          $content = Get-Content -Raw -Encoding UTF8 "CHANGELOG.md"
+          $pattern = "(?ms)^##\s+\[" + [regex]::Escape($ver) + "\][^\r\n]*\r?\n(.*?)(?=^##\s+\[|\z)"
+          $match = [regex]::Match($content, $pattern)
+          $notes = if ($match.Success) { $match.Groups[1].Value.Trim() } else { "" }
+          if (-not $notes) {
+            $notes = "Doxweld $tag sürümü yayınlandı."
+          }
+          Set-Content -Path "release_notes.md" -Value $notes -Encoding UTF8
+
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
@@ -82,4 +97,5 @@ jobs:
             dist/Doxweld-Setup-*.exe
             dist/Doxweld-Windows-x64.zip
             dist/SHA256SUMS.txt
-          generate_release_notes: true
+          body_path: release_notes.md
+          generate_release_notes: false

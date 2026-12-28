@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 APP_NAME = "Doxweld"
-APP_VERSION = "1.0.3"
+APP_VERSION = "1.0.4"
 BASE_DIR = Path(__file__).resolve().parent.parent
 TEMP_DIR = Path(tempfile.gettempdir()) / "Doxweld"
 TEMP_DIR.mkdir(parents=True, exist_ok=True)

@@ -6,6 +6,7 @@ from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
     ensure_extension,
+    map_service_error,
     save_upload,
 )
 from backend.services.office_to_pdf import OFFICE_FORMATS, convert_office_to_pdf
@@ -41,7 +42,7 @@ async def _handle_office_conversion(upload: UploadFile, format_key: str):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         cleanup_dir(job_dir)
-        raise HTTPException(status_code=500, detail=f"{spec['label']} hatası: {exc}") from exc
+        raise map_service_error(exc, f"{spec['label']} hatası") from exc
 
 
 @router.post("/word")
