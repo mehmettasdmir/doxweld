@@ -161,7 +161,7 @@ export default function UpdateModal({
     }
   }
 
-  const versionLabel = config?.current_version || currentVersion || '1.0.1'
+  const versionLabel = config?.current_version || currentVersion || '1.0.2'
   const repoLabel = info?.repo || config?.repo || ''
   const unconfigured = info ? !info.configured : config ? !config.configured : false
   const isBusy = downloadState.status === 'downloading' || downloadState.status === 'verifying'

@@ -196,6 +196,12 @@ def run_gui_check(url: str, check_out: str | None = None) -> int:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     parser = argparse.ArgumentParser(description="Doxweld Masaüstü Başlatıcısı")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--browser", action="store_true")

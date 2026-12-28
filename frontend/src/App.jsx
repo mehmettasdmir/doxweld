@@ -440,7 +440,7 @@ export default function App() {
       <UpdateModal
         open={updateModalOpen}
         onClose={() => setUpdateModalOpen(false)}
-        currentVersion={health?.version || '1.0.1'}
+        currentVersion={health?.version || '1.0.2'}
         autoCheckEnabled={autoCheckUpdates}
         onToggleAutoCheck={handleToggleAutoCheckUpdates}
         initialInfo={updateInfo}

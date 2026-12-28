@@ -59,7 +59,7 @@ def safe_remove(path: Path) -> None:
         elif path.exists():
             path.unlink()
     except OSError as exc:
-        print(f"Dosya temizlenemedi ({path.name}): {exc}")
+        print(f"Could not remove ({path.name}): {exc}")
 
 
 def build_zip(exe_path: Path, zip_path: Path) -> Path:
@@ -109,6 +109,12 @@ def run_pyinstaller(bundle_mode: str) -> None:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
     parser = argparse.ArgumentParser(description="Doxweld derleme ve paketleme aracı")
     parser.add_argument("--mode", choices=("onedir", "onefile", "all"), default="onedir")
     parser.add_argument("--repo", type=str, default="")
@@ -143,7 +149,7 @@ def main() -> int:
             run_pyinstaller("onedir")
             if not ONEDIR_EXE.is_file():
                 raise RuntimeError("Doxweld klasör derlemesi (dist/Doxweld/Doxweld.exe) oluşturulamadı.")
-            print(f"Hazır (onedir): {ONEDIR_EXE}")
+            print(f"Ready (onedir): {ONEDIR_EXE}")
 
             if not args.skip_installer and ISS_PATH.is_file():
                 iscc = find_iscc()
@@ -153,10 +159,10 @@ def main() -> int:
                     if not SETUP_EXE.is_file():
                         raise RuntimeError(f"Kurulum dosyası oluşturulamadı: {SETUP_EXE}")
                     setup_mb = SETUP_EXE.stat().st_size / (1024 * 1024)
-                    print(f"Hazır (setup): {SETUP_EXE} ({setup_mb:.1f} MB)")
+                    print(f"Ready (setup): {SETUP_EXE} ({setup_mb:.1f} MB)")
                     checksum_targets.append(SETUP_EXE)
                 else:
-                    print("Bilgi: Inno Setup (ISCC.exe) bulunamadı, .iss derlemesi atlandı.")
+                    print("Info: Inno Setup (ISCC.exe) not found, skipping .iss build.")
 
         if args.mode in ("onefile", "all"):
             safe_remove(ONEFILE_EXE)
@@ -166,7 +172,7 @@ def main() -> int:
             archive_path = build_zip(ONEFILE_EXE, ZIP_PATH)
             exe_mb = ONEFILE_EXE.stat().st_size / (1024 * 1024)
             zip_mb = archive_path.stat().st_size / (1024 * 1024)
-            print(f"Hazır (onefile): {ONEFILE_EXE} ({exe_mb:.1f} MB)")
+            print(f"Ready (onefile): {ONEFILE_EXE} ({exe_mb:.1f} MB)")
             print(f"ZIP: {archive_path} ({zip_mb:.1f} MB)")
             checksum_targets.append(archive_path)
 
