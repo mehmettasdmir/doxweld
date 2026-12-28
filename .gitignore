@@ -16,3 +16,7 @@ assets/release_config.json
 .agents/
 .gemini/
 .impeccable/
+DESIGN.md
+PRODUCT.md
+RUN_SUMMARY.md
+TODO.md
