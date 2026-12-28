@@ -1,0 +1,163 @@
+import io
+from pathlib import Path
+import numpy as np
+import pikepdf
+import pymupdf as fitz
+from fastapi.testclient import TestClient
+from pydicom.dataset import FileDataset, FileMetaDataset
+from pydicom.uid import ExplicitVRLittleEndian, SecondaryCaptureImageStorage, generate_uid
+from backend.core.file_utils import sanitize_filename
+from backend.main import app
+from backend.routers.desktop import register_save_target
+
+client = TestClient(app)
+
+
+def _make_pdf_bytes(text: str, metadata: dict | None = None) -> bytes:
+    doc = fitz.open()
+    page = doc.new_page(width=400, height=400)
+    page.insert_text((40, 80), text, fontsize=14)
+    if metadata:
+        doc.set_metadata(metadata)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
+def _encrypt_pdf(raw_bytes: bytes, password: str = "pw123") -> bytes:
+    out = io.BytesIO()
+    with pikepdf.open(io.BytesIO(raw_bytes)) as pdf:
+        pdf.save(out, encryption=pikepdf.Encryption(user=password, owner=password, R=6))
+    return out.getvalue()
+
+
+def test_ping_endpoint():
+    res = client.get("/api/ping")
+    assert res.status_code == 200
+    assert res.json() == {"status": "ok"}
+
+
+def test_sanitize_filename_edge_cases():
+    assert sanitize_filename("..") == "file"
+    assert sanitize_filename(".") == "file"
+    assert sanitize_filename("CON.pdf") == "_CON.pdf"
+    assert sanitize_filename("foo.pdf.") == "foo.pdf"
+    assert ";" not in sanitize_filename("a;b.pdf")
+
+
+def test_redact_metadata_and_malformed_areas():
+    src = _make_pdf_bytes(
+        "Public text SECRETWORD end",
+        metadata={"title": "SECRETWORD Report"},
+    )
+    res_bad = client.post(
+        "/api/organize-security/redact",
+        files={"file": ("doc.pdf", src, "application/pdf")},
+        data={"areas": '["invalid"]'},
+    )
+    assert res_bad.status_code == 400
+
+    res_null_page = client.post(
+        "/api/organize-security/redact",
+        files={"file": ("doc.pdf", src, "application/pdf")},
+        data={"areas": '[{"page": null, "x0": 0, "y0": 0, "x1": 1, "y1": 1}]'},
+    )
+    assert res_null_page.status_code == 400
+
+    res_ok = client.post(
+        "/api/organize-security/redact",
+        files={"file": ("doc.pdf", src, "application/pdf")},
+        data={"keywords": "SECRETWORD"},
+    )
+    assert res_ok.status_code == 200
+    with fitz.open(stream=res_ok.content, filetype="pdf") as doc:
+        assert "SECRETWORD" not in doc[0].get_text()
+        assert "SECRETWORD" not in (doc.metadata.get("title") or "")
+
+
+def test_encrypted_pdf_returns_400():
+    locked = _encrypt_pdf(_make_pdf_bytes("Locked"))
+    cases = [
+        ("/api/pdf-tools/compress", {"level": "medium"}),
+        ("/api/pdf-tools/delete-pages", {"pages": "1"}),
+        ("/api/pdf-tools/rotate", {"angle": "90", "pages": "all"}),
+        ("/api/organize-security/split", {"mode": "every_page"}),
+        ("/api/organize-security/redact", {"keywords": "Locked"}),
+        ("/api/pdf-to-other/word", {}),
+        ("/api/pdf-to-other/excel", {}),
+        ("/api/pdf-to-other/pdfa", {"conformance": "2b"}),
+    ]
+    for url, data in cases:
+        res = client.post(
+            url,
+            files={"file": ("locked.pdf", locked, "application/pdf")},
+            data=data,
+        )
+        assert res.status_code == 400, f"{url} returned {res.status_code}"
+
+
+def test_xml_control_chars_in_word_and_excel():
+    src = _make_pdf_bytes("Header\x0cValue\x00Clean")
+    res_word = client.post(
+        "/api/pdf-to-other/word",
+        files={"file": ("ctrl.pdf", src, "application/pdf")},
+    )
+    assert res_word.status_code == 200
+    res_excel = client.post(
+        "/api/pdf-to-other/excel",
+        files={"file": ("ctrl.pdf", src, "application/pdf")},
+    )
+    assert res_excel.status_code == 200
+
+
+def test_dicom_turkish_unicode_preserved(tmp_path: Path):
+    dcm_path = tmp_path / "tr.dcm"
+    meta = FileMetaDataset()
+    meta.MediaStorageSOPClassUID = SecondaryCaptureImageStorage
+    meta.MediaStorageSOPInstanceUID = generate_uid()
+    meta.TransferSyntaxUID = ExplicitVRLittleEndian
+    ds = FileDataset(str(dcm_path), {}, file_meta=meta, preamble=b"\0" * 128)
+    ds.PatientName = "Istanbul^Test"
+    ds.PatientID = "42"
+    ds.Modality = "CT"
+    ds.StudyDate = "20261228"
+    ds.SeriesDescription = "Aciklama"
+    ds.Rows = 32
+    ds.Columns = 32
+    ds.SamplesPerPixel = 1
+    ds.PhotometricInterpretation = "MONOCHROME2"
+    ds.BitsAllocated = 8
+    ds.BitsStored = 8
+    ds.HighBit = 7
+    ds.PixelRepresentation = 0
+    ds.PixelData = np.zeros((32, 32), dtype=np.uint8).tobytes()
+    ds.save_as(str(dcm_path), enforce_file_format=True)
+
+    res = client.post(
+        "/api/other-to-pdf/dicom",
+        files={"file": ("tr.dcm", dcm_path.read_bytes(), "application/dicom")},
+    )
+    assert res.status_code == 200
+    with fitz.open(stream=res.content, filetype="pdf") as doc:
+        text = doc[0].get_text()
+    assert "Görüntü" in text
+    assert "Açıklama" in text
+
+
+def test_desktop_token_save_and_replay_rejected(tmp_path: Path):
+    target = tmp_path / "saved.pdf"
+    token = register_save_target(target)
+    res_ok = client.post(
+        f"/api/desktop/save/{token}",
+        content=b"%PDF-1.4 test",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert res_ok.status_code == 200
+    assert target.read_bytes() == b"%PDF-1.4 test"
+
+    res_replay = client.post(
+        f"/api/desktop/save/{token}",
+        content=b"overwrite",
+        headers={"Content-Type": "application/octet-stream"},
+    )
+    assert res_replay.status_code == 404

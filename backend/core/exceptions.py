@@ -1,0 +1,2 @@
+class ExternalToolMissingError(RuntimeError):
+    pass
