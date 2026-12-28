@@ -6,7 +6,6 @@ import {
   ExternalLink,
   Loader2,
   RefreshCw,
-  ShieldCheck,
   X,
 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -162,7 +161,7 @@ export default function UpdateModal({
     }
   }
 
-  const versionLabel = config?.current_version || currentVersion || '1.0.0'
+  const versionLabel = config?.current_version || currentVersion || '1.0.1'
   const repoLabel = info?.repo || config?.repo || ''
   const unconfigured = info ? !info.configured : config ? !config.configured : false
   const isBusy = downloadState.status === 'downloading' || downloadState.status === 'verifying'
@@ -170,7 +169,7 @@ export default function UpdateModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: 'var(--backdrop-modal)' }}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
@@ -183,43 +182,37 @@ export default function UpdateModal({
         aria-labelledby={titleId}
         aria-describedby={descId}
         tabIndex={-1}
-        className="studio-modal flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl"
+        className="studio-modal flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-[4px]"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="studio-badge-accent flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
-              <ArrowUpCircle className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 id={titleId} className="truncate text-base font-bold text-[var(--text-primary)]">
-                {t('updater.title')}
-              </h2>
-              <p id={descId} className="text-xs text-[var(--text-muted)]">
-                {t('updater.currentVersion', { version: versionLabel })}
-                {repoLabel ? ` · ${repoLabel}` : ''}
-              </p>
-            </div>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
+          <div className="min-w-0">
+            <h2 id={titleId} className="truncate text-[18px] font-semibold text-[var(--text-primary)]">
+              {t('updater.title')}
+            </h2>
+            <p id={descId} className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
+              {t('updater.currentVersion', { version: versionLabel })}
+              {repoLabel ? ` · ${repoLabel}` : ''}
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t('updater.close')}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-chip)] text-[var(--text-muted)] transition hover:bg-[var(--bg-chip-hover)] hover:text-[var(--text-primary)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 overflow-y-auto px-5 py-4">
-          <div className="studio-badge-ok flex items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-xs">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{t('updater.privacyNote')}</span>
+        <div className="space-y-4 overflow-y-auto p-4">
+          <div className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] px-3 py-2 text-[13px] text-[var(--text-secondary)]">
+            {t('updater.privacyNote')}
           </div>
 
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3 text-xs">
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] px-3 py-2.5 text-[14px]">
             <div className="min-w-0">
-              <p className="font-semibold text-[var(--text-primary)]">{t('updater.autoCheckLabel')}</p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{t('updater.autoCheckHint')}</p>
+              <p className="font-medium text-[var(--text-primary)]">{t('updater.autoCheckLabel')}</p>
+              <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{t('updater.autoCheckHint')}</p>
             </div>
             <input
               type="checkbox"
@@ -231,41 +224,41 @@ export default function UpdateModal({
           </label>
 
           {unconfigured && (
-            <div className="studio-badge-warn rounded-xl px-3.5 py-3 text-xs">
+            <div className="studio-badge-warn rounded-[4px] px-3 py-2 text-[13px]">
               {t('updater.notConfigured')}
             </div>
           )}
 
           {checkError && (
-            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs">
+            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-[4px] px-3 py-2 text-[13px]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{checkError}</span>
             </div>
           )}
 
           {downloadState.status === 'error' && downloadState.error && (
-            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-xl px-3.5 py-3 text-xs">
+            <div role="alert" className="studio-badge-err flex items-start gap-2 rounded-[4px] px-3 py-2 text-[13px]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{downloadState.error}</span>
             </div>
           )}
 
           {info?.configured && !info.update_available && (
-            <div className="studio-badge-ok flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-xs">
+            <div className="studio-badge-ok flex items-center gap-2 rounded-[4px] px-3 py-2 text-[13px]">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{t('updater.upToDate', { version: info.latest_version || versionLabel })}</span>
             </div>
           )}
 
           {info?.configured && info.update_available && (
-            <div className="studio-badge-accent space-y-3 rounded-xl p-3.5">
+            <div className="space-y-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold text-[var(--text-primary)]">
+                  <p className="text-[14px] font-semibold text-[var(--text-primary)]">
                     {t('updater.newVersionTitle', { version: info.latest_version })}
                   </p>
                   {info.installer_size > 0 && (
-                    <p className="text-[11px] opacity-85">
+                    <p className="text-[12px] text-[var(--text-secondary)]">
                       {info.installer_name} · {formatBytes(info.installer_size)}
                     </p>
                   )}
@@ -275,7 +268,7 @@ export default function UpdateModal({
                     href={info.release_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)]"
+                    className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
                     {t('updater.viewRelease')}
@@ -284,14 +277,14 @@ export default function UpdateModal({
               </div>
 
               {info.release_notes && (
-                <div className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] p-2.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                <div className="max-h-36 overflow-y-auto whitespace-pre-wrap rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] p-2.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
                   {info.release_notes}
                 </div>
               )}
 
               {isBusy && (
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] text-[var(--text-primary)]">
+                  <div className="flex items-center justify-between text-[12px] text-[var(--text-primary)]">
                     <span>
                       {downloadState.status === 'verifying'
                         ? t('updater.verifying')
@@ -300,14 +293,13 @@ export default function UpdateModal({
                             total: formatBytes(downloadState.total_bytes),
                           })}
                     </span>
-                    <span className="tabular-nums font-semibold">{downloadState.percent || 0}%</span>
+                    <span className="tabular-nums font-medium">{downloadState.percent || 0}%</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-chip)]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)]">
                     <div
-                      className="h-full rounded-full transition-all duration-300"
+                      className="h-full bg-[var(--text-primary)]"
                       style={{
                         width: `${Math.max(4, downloadState.percent || 0)}%`,
-                        backgroundColor: 'var(--accent)',
                       }}
                     />
                   </div>
@@ -315,13 +307,13 @@ export default function UpdateModal({
               )}
 
               {isReady && (
-                <div className="studio-badge-ok rounded-lg px-3 py-2 text-[11px]">
-                  <p className="flex items-center gap-1.5 font-semibold">
+                <div className="studio-badge-ok rounded-[4px] px-3 py-2 text-[12px]">
+                  <p className="flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     {t('updater.verifiedReady')}
                   </p>
                   {downloadState.actual_sha256 && (
-                    <p className="mt-1 truncate font-mono text-[10px] opacity-90">
+                    <p className="mt-1 truncate font-mono text-[11px] opacity-90">
                       SHA-256: {downloadState.actual_sha256}
                     </p>
                   )}
@@ -329,18 +321,18 @@ export default function UpdateModal({
               )}
 
               {!info.can_auto_install && !isReady && (
-                <p className="text-[11px] text-[var(--text-secondary)]">{t('updater.manualDownloadHint')}</p>
+                <p className="text-[12px] text-[var(--text-secondary)]">{t('updater.manualDownloadHint')}</p>
               )}
             </div>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border-subtle)] px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--bg-panel)] px-4 py-3">
           <button
             type="button"
             onClick={handleCheck}
             disabled={checking || isBusy || installing}
-            className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-chip)] px-3.5 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-chip-hover)] disabled:opacity-50"
+            className="inline-flex h-8 items-center gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-3 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
             {checking ? t('updater.checking') : t('updater.checkNow')}
@@ -351,7 +343,7 @@ export default function UpdateModal({
               type="button"
               onClick={handleDownload}
               disabled={isBusy}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
             >
               {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
               {isBusy ? t('updater.downloadingShort') : t('updater.downloadAndVerify')}
@@ -363,7 +355,7 @@ export default function UpdateModal({
               type="button"
               onClick={handleInstall}
               disabled={installing}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
             >
               {installing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -106,8 +106,7 @@ function ToPdfIcon({ id, badgeBg, textColor = '#ffffff' }) {
     <svg viewBox="0 0 36 36" className="h-full w-full" aria-hidden="true">
       <rect x="11" y="4.5" width="19.5" height="24" rx="4" fill="#2b303d" stroke="#50576a" strokeWidth="1.35" />
       <SheetLines x={15.5} y={11} w={10.5} stroke="#9ca3b5" />
-      <rect x="3" y="13" width="17" height="17" rx="4.5" fill={badgeBg} />
-      <rect x="3.6" y="13.6" width="15.8" height="15.8" rx="3.9" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.1" />
+      <rect x="3" y="13" width="17" height="17" rx="4" fill={badgeBg} />
       <BadgeGlyph id={id} textColor={textColor} />
     </svg>
   )
@@ -116,8 +115,7 @@ function ToPdfIcon({ id, badgeBg, textColor = '#ffffff' }) {
 function FromPdfIcon({ id, badgeBg, textColor = '#ffffff' }) {
   return (
     <svg viewBox="0 0 36 36" className="h-full w-full" aria-hidden="true">
-      <rect x="3.5" y="13" width="16.5" height="16.5" rx="4.2" fill={badgeBg} />
-      <rect x="4.1" y="13.6" width="15.3" height="15.3" rx="3.6" fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth="1.1" />
+      <rect x="3.5" y="13" width="16.5" height="16.5" rx="4" fill={badgeBg} />
       <BadgeGlyph id={id} textColor={textColor} />
       <rect x="12.5" y="5" width="19" height="23.5" rx="4" fill="#f4f6fa" stroke="#cbd2df" strokeWidth="1.1" />
       <SheetLines x={16.5} y={11.8} w={10.8} stroke="#5c6475" />
@@ -128,10 +126,9 @@ function FromPdfIcon({ id, badgeBg, textColor = '#ffffff' }) {
 function ExtractImagesIcon() {
   return (
     <svg viewBox="0 0 36 36" className="h-full w-full" aria-hidden="true">
-      <rect x="11.5" y="5" width="18.5" height="18.5" rx="4.2" fill="#2b303d" stroke="#50576a" strokeWidth="1.3" />
+      <rect x="11.5" y="5" width="18.5" height="18.5" rx="4" fill="#2b303d" stroke="#50576a" strokeWidth="1.3" />
       <path d="M18.5 14.5l6.2-5.5M20.5 8.8h4.5v4.5" fill="none" stroke="#c4c9d6" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="3.5" y="13.5" width="16.5" height="16.5" rx="4.5" fill="#9333ea" />
-      <rect x="4.1" y="14.1" width="15.3" height="15.3" rx="3.9" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth="1.1" />
+      <rect x="3.5" y="13.5" width="16.5" height="16.5" rx="4" fill="#9333ea" />
       <path d="M6.4 25.1l3.6-4.2 2.4 2.7 1.9-2.2 2.4 3.7H6.4Z" fill="#ffffff" />
       <circle cx="9.2" cy="18.8" r="1.45" fill="#ffffff" />
     </svg>
@@ -141,8 +138,7 @@ function ExtractImagesIcon() {
 function SolidTile({ color, children }) {
   return (
     <svg viewBox="0 0 36 36" className="h-full w-full" aria-hidden="true">
-      <rect x="2.5" y="2.5" width="31" height="31" rx="8" fill={color} />
-      <rect x="3.2" y="3.2" width="29.6" height="29.6" rx="7.3" fill="none" stroke="rgba(255,255,255,0.24)" strokeWidth="1.15" />
+      <rect x="2.5" y="2.5" width="31" height="31" rx="5" fill={color} />
       {children}
     </svg>
   )
@@ -350,7 +346,9 @@ export default function ToolIcon({ tool, size = 'md' }) {
       ? 'h-12 w-12'
       : size === 'sm'
         ? 'h-7 w-7'
-        : 'h-9 w-9'
+        : size === 'xs'
+          ? 'h-6 w-6'
+          : 'h-9 w-9'
 
   return (
     <div className={`shrink-0 ${sizeClass}`}>

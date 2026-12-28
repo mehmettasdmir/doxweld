@@ -209,15 +209,15 @@ export default function PdfThumbnailGrid({
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-5 text-xs text-[var(--text-secondary)]">
-        <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--accent)' }} />
+      <div className="flex items-center gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] px-3 py-4 text-[13px] text-[var(--text-secondary)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--text-secondary)]" />
         <span>{t('visual.loadingThumbnails')}</span>
       </div>
     )
   }
 
   if (error) {
-    return <div className="studio-badge-warn rounded-xl px-3.5 py-2.5 text-xs">{error}</div>
+    return <div className="studio-badge-warn rounded-[4px] px-3 py-2 text-[13px]">{error}</div>
   }
 
   if (thumbs.length === 0) return null
@@ -227,9 +227,9 @@ export default function PdfThumbnailGrid({
   const activeCount = mode === 'organize' ? plan.filter((item) => !item.removed).length : selectedSet.size
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold text-[var(--text-primary)]">
+    <div className="space-y-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <span className="font-medium text-[var(--text-primary)]">
           {mode === 'organize'
             ? t('visual.organizeHeader', { active: activeCount, total: totalPages })
             : t('visual.selectHeader', { count: activeCount, total: totalPages })}
@@ -241,7 +241,7 @@ export default function PdfThumbnailGrid({
                 type="button"
                 disabled={disabled}
                 onClick={handleSelectAll}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40"
               >
                 {t('visual.selectAll')}
               </button>
@@ -249,7 +249,7 @@ export default function PdfThumbnailGrid({
                 type="button"
                 disabled={disabled}
                 onClick={() => onSelectionChange?.('')}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                className="rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
               >
                 {t('visual.clearSelection')}
               </button>
@@ -259,7 +259,7 @@ export default function PdfThumbnailGrid({
               type="button"
               disabled={disabled}
               onClick={handleResetPlan}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40"
             >
               <RotateCcw className="h-3 w-3" />
               {t('visual.resetOrder')}
@@ -268,15 +268,15 @@ export default function PdfThumbnailGrid({
         </div>
       </div>
 
-      <div className="grid max-h-[310px] grid-cols-3 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5">
+      <div className="grid max-h-[310px] grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4 md:grid-cols-5">
         {mode === 'select'
           ? thumbs.map((item) => {
               const selected = selectedSet.has(item.page)
               const cardStyle = selected
                 ? variant === 'delete'
                   ? { borderColor: 'var(--err-border)', backgroundColor: 'var(--err-bg)' }
-                  : { borderColor: 'var(--accent-border)', backgroundColor: 'var(--accent-soft)' }
-                : { borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-elevated)' }
+                  : { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-soft)' }
+                : { borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)' }
               const previewRotation = selected && variant === 'rotate' ? Number(rotateAngle || 0) : 0
               return (
                 <button
@@ -285,24 +285,28 @@ export default function PdfThumbnailGrid({
                   disabled={disabled}
                   onClick={() => toggleSelectPage(item.page)}
                   aria-pressed={selected}
-                  className="group relative flex flex-col items-center gap-1.5 rounded-xl border p-2 text-center transition"
+                  className="relative flex flex-col items-center gap-1.5 rounded-[4px] border p-2 text-center hover:bg-[var(--bg-hover)]"
                   style={cardStyle}
                 >
-                  <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-white p-0.5 shadow-sm">
+                  <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-[4px] border border-[var(--border)] bg-white p-0.5">
                     <img
                       src={item.data_url}
                       alt={t('visual.pageLabel', { page: item.page })}
-                      className="max-h-full max-w-full object-contain transition-transform duration-200"
+                      className="max-h-full max-w-full object-contain"
                       style={{ transform: previewRotation ? `rotate(${previewRotation}deg)` : undefined }}
                     />
                   </div>
-                  <span className="text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
+                  <span className="text-[12px] font-medium tabular-nums text-[var(--text-primary)]">
                     {t('visual.pageLabel', { page: item.page })}
                   </span>
                   {selected && (
                     <span
-                      className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full text-white"
-                      style={{ backgroundColor: variant === 'delete' ? '#dc2626' : 'var(--accent)' }}
+                      className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-[4px]"
+                      style={
+                        variant === 'delete'
+                          ? { backgroundColor: '#dc2626', color: '#ffffff' }
+                          : { backgroundColor: 'var(--accent)', color: 'var(--accent-fg)' }
+                      }
                     >
                       {variant === 'delete' ? <Trash2 className="h-3 w-3" /> : <Check className="h-3 w-3" />}
                     </span>
@@ -313,10 +317,10 @@ export default function PdfThumbnailGrid({
           : plan.map((entry, idx) => {
               const thumb = thumbMap.get(entry.page)
               const cardStyle = entry.removed
-                ? { borderColor: 'var(--err-border)', backgroundColor: 'var(--err-bg)', opacity: 0.6 }
+                ? { borderColor: 'var(--err-border)', backgroundColor: 'var(--err-bg)', opacity: 0.65 }
                 : dragIndex === idx
-                  ? { borderColor: 'var(--accent-border)', backgroundColor: 'var(--accent-soft)' }
-                  : { borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-elevated)' }
+                  ? { borderColor: 'var(--accent)', backgroundColor: 'var(--accent-soft)' }
+                  : { borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)' }
               return (
                 <div
                   key={`${entry.page}-${idx}`}
@@ -327,27 +331,27 @@ export default function PdfThumbnailGrid({
                   }}
                   onDrop={() => handleDropItem(idx)}
                   onDragEnd={() => setDragIndex(null)}
-                  className={`relative flex flex-col items-center gap-1.5 rounded-xl border p-2 transition ${
+                  className={`relative flex flex-col items-center gap-1.5 rounded-[4px] border p-2 ${
                     entry.removed ? '' : 'cursor-grab'
                   }`}
                   style={cardStyle}
                 >
-                  <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-md bg-white p-0.5 shadow-sm">
+                  <div className="flex h-24 w-full items-center justify-center overflow-hidden rounded-[4px] border border-[var(--border)] bg-white p-0.5">
                     {thumb ? (
                       <img
                         src={thumb.data_url}
                         alt={t('visual.pageLabel', { page: entry.page })}
-                        className="max-h-full max-w-full object-contain transition-transform duration-200"
+                        className="max-h-full max-w-full object-contain"
                         style={{ transform: entry.rotate ? `rotate(${entry.rotate}deg)` : undefined }}
                       />
                     ) : (
-                      <span className="text-[11px] font-semibold text-zinc-700">#{entry.page}</span>
+                      <span className="text-[12px] font-medium text-zinc-700">#{entry.page}</span>
                     )}
                   </div>
-                  <div className="flex w-full items-center justify-between text-[10px] text-[var(--text-secondary)]">
-                    <span className="tabular-nums font-semibold">{t('visual.pageLabel', { page: entry.page })}</span>
+                  <div className="flex w-full items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                    <span className="tabular-nums font-medium">{t('visual.pageLabel', { page: entry.page })}</span>
                     {entry.rotate > 0 && (
-                      <span className="font-semibold" style={{ color: 'var(--accent-text)' }}>
+                      <span className="font-medium text-[var(--text-primary)]">
                         {entry.rotate}°
                       </span>
                     )}
@@ -358,7 +362,7 @@ export default function PdfThumbnailGrid({
                       disabled={disabled || idx === 0}
                       onClick={() => handleMove(idx, -1)}
                       aria-label={t('visual.moveLeft')}
-                      className="flex h-6 flex-1 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chip)] text-[var(--text-secondary)] hover:bg-[var(--bg-chip-hover)] disabled:opacity-35"
+                      className="flex h-6 flex-1 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
                     >
                       <ArrowLeft className="h-3 w-3" />
                     </button>
@@ -367,7 +371,7 @@ export default function PdfThumbnailGrid({
                       disabled={disabled}
                       onClick={() => handleRotateItem(idx)}
                       aria-label={t('visual.rotate90')}
-                      className="flex h-6 flex-1 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chip)] text-[var(--text-secondary)] hover:bg-[var(--bg-chip-hover)]"
+                      className="flex h-6 flex-1 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
                     >
                       <RotateCw className="h-3 w-3" />
                     </button>
@@ -376,8 +380,10 @@ export default function PdfThumbnailGrid({
                       disabled={disabled}
                       onClick={() => handleToggleRemove(idx)}
                       aria-label={entry.removed ? t('visual.restorePage') : t('visual.removePage')}
-                      className={`flex h-6 flex-1 items-center justify-center rounded-md border transition ${
-                        entry.removed ? 'studio-badge-ok' : 'border-[var(--border-subtle)] bg-[var(--bg-chip)] hover:bg-[var(--err-bg)]'
+                      className={`flex h-6 flex-1 items-center justify-center rounded-[4px] border ${
+                        entry.removed
+                          ? 'studio-badge-ok'
+                          : 'border-[var(--border)] bg-[var(--bg-canvas)] hover:bg-[var(--err-bg)]'
                       }`}
                       style={entry.removed ? undefined : { color: 'var(--err-text)' }}
                     >
@@ -388,7 +394,7 @@ export default function PdfThumbnailGrid({
                       disabled={disabled || idx === plan.length - 1}
                       onClick={() => handleMove(idx, 1)}
                       aria-label={t('visual.moveRight')}
-                      className="flex h-6 flex-1 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-chip)] text-[var(--text-secondary)] hover:bg-[var(--bg-chip-hover)] disabled:opacity-35"
+                      className="flex h-6 flex-1 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
                     >
                       <ArrowRight className="h-3 w-3" />
                     </button>
@@ -404,7 +410,7 @@ export default function PdfThumbnailGrid({
             type="button"
             disabled={loadingMore}
             onClick={handleLoadMore}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-3 py-1 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40"
           >
             {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
             {t('visual.loadMore', { shown: thumbs.length, total: totalPages })}

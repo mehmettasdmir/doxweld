@@ -155,16 +155,16 @@ export default function VisualSignCanvas({
   const widthPct = (value.width || 0.25) * 100
 
   return (
-    <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+    <div className="space-y-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-input)] p-0.5 text-[11px] font-medium">
+        <div className="flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] p-0.5 text-[12px]">
           <button
             type="button"
             onClick={() => setSourceMode('draw')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
+            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 ${
               sourceMode === 'draw'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--accent)] font-medium text-[var(--accent-fg)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
             <PenTool className="h-3.5 w-3.5" />
@@ -173,10 +173,10 @@ export default function VisualSignCanvas({
           <button
             type="button"
             onClick={() => setSourceMode('upload')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 transition ${
+            className={`inline-flex items-center gap-1.5 rounded-[4px] px-2.5 py-1 ${
               sourceMode === 'upload'
-                ? 'bg-[var(--accent)] text-white'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--accent)] font-medium text-[var(--accent-fg)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
             <Upload className="h-3.5 w-3.5" />
@@ -186,18 +186,18 @@ export default function VisualSignCanvas({
 
         {sourceMode === 'draw' && (
           <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               {INK_COLORS.map((color) => (
                 <button
                   key={color}
                   type="button"
                   onClick={() => setInkColor(color)}
                   aria-label={color}
-                  className="h-5 w-5 rounded-full border"
+                  className="h-5 w-5 rounded-[4px] border border-[var(--border)]"
                   style={{
                     backgroundColor: color,
-                    borderColor: inkColor === color ? 'var(--focus-ring)' : 'var(--border-strong)',
-                    boxShadow: inkColor === color ? '0 0 0 2px var(--accent-soft)' : undefined,
+                    outline: inkColor === color ? '2px solid var(--accent)' : undefined,
+                    outlineOffset: inkColor === color ? '1px' : undefined,
                   }}
                 />
               ))}
@@ -205,7 +205,7 @@ export default function VisualSignCanvas({
             <button
               type="button"
               onClick={handleClearPad}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
               <Eraser className="h-3.5 w-3.5" />
               {t('visual.clearPad')}
@@ -215,7 +215,7 @@ export default function VisualSignCanvas({
       </div>
 
       {sourceMode === 'draw' ? (
-        <div className="overflow-hidden rounded-lg border border-[var(--border-strong)] bg-white">
+        <div className="overflow-hidden rounded-[4px] border border-[var(--border)] bg-white">
           <canvas
             ref={padRef}
             width={520}
@@ -228,8 +228,8 @@ export default function VisualSignCanvas({
           />
         </div>
       ) : (
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-elevated)] px-4 py-4 text-xs text-[var(--text-primary)] transition hover:border-[var(--accent-border)]">
-          <Upload className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-dashed border-[var(--border)] bg-[var(--bg-canvas)] px-4 py-4 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
+          <Upload className="h-4 w-4 text-[var(--text-secondary)]" />
           <span>{value.file ? value.file.name : t('visual.pickSignatureImage')}</span>
           <input
             type="file"
@@ -240,7 +240,7 @@ export default function VisualSignCanvas({
         </label>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
         <label className="inline-flex cursor-pointer items-center gap-2 text-[var(--text-primary)]">
           <input
             type="checkbox"
@@ -269,13 +269,13 @@ export default function VisualSignCanvas({
           </span>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1 py-0.5">
+        <div className="flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-1 py-0.5">
           <button
             type="button"
             disabled={pageNum <= 1 || loading}
             onClick={() => setPageNum((p) => Math.max(1, p - 1))}
             aria-label={t('visual.prevPage')}
-            className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-chip)] disabled:opacity-35"
+            className="rounded-[4px] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </button>
@@ -287,7 +287,7 @@ export default function VisualSignCanvas({
             disabled={pageNum >= pageCount || loading}
             onClick={() => setPageNum((p) => Math.min(pageCount, p + 1))}
             aria-label={t('visual.nextPage')}
-            className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-chip)] disabled:opacity-35"
+            className="rounded-[4px] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
@@ -295,18 +295,18 @@ export default function VisualSignCanvas({
       </div>
 
       {loading && !preview && (
-        <div className="flex items-center justify-center gap-2 py-6 text-xs text-[var(--text-secondary)]">
-          <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--accent)' }} />
+        <div className="flex items-center justify-center gap-2 py-6 text-[13px] text-[var(--text-secondary)]">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--text-secondary)]" />
           <span>{t('visual.loadingPage')}</span>
         </div>
       )}
 
-      {error && <div className="studio-badge-warn rounded-lg px-3 py-2 text-xs">{error}</div>}
+      {error && <div className="studio-badge-warn rounded-[4px] px-3 py-2 text-[13px]">{error}</div>}
 
       {preview && (
         <div className="space-y-1">
-          <p className="text-[11px] text-[var(--text-muted)]">{t('visual.placeSignatureHint')}</p>
-          <div className="flex justify-center overflow-auto rounded-lg bg-black/25 p-2">
+          <p className="text-[12px] text-[var(--text-muted)]">{t('visual.placeSignatureHint')}</p>
+          <div className="flex justify-center overflow-auto rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] p-2">
             <div
               ref={pageBoxRef}
               onPointerDown={(e) => {
@@ -327,13 +327,12 @@ export default function VisualSignCanvas({
                 src={preview.data_url}
                 alt={t('visual.pageLabel', { page: pageNum })}
                 draggable={false}
-                className="block max-h-[340px] w-auto rounded-sm shadow-md"
+                className="block max-h-[340px] w-auto border border-[var(--border)]"
               />
               {sigPreviewUrl && (
                 <div
-                  className="pointer-events-none absolute rounded border bg-white/45 p-0.5"
+                  className="pointer-events-none absolute rounded-[4px] border border-[var(--accent)] bg-white/50 p-0.5"
                   style={{
-                    borderColor: 'var(--accent)',
                     left: `${(value.x ?? 0.65) * 100}%`,
                     top: `${(value.y ?? 0.78) * 100}%`,
                     width: `${widthPct}%`,

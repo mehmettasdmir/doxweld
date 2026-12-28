@@ -23,9 +23,12 @@ export default {
     themeDark: 'Koyu',
     themeLight: 'Açık',
     toggleTheme: 'Temayı değiştir',
+    statusTitle: 'Motor durumu',
+    langTr: 'Türkçe',
+    langEn: 'English',
   },
   commandBar: {
-    allToolsTitle: 'Tüm PDF Araçları',
+    allToolsTitle: 'Tüm Araçlar',
     searchResultsTitle: '"{query}" için sonuçlar',
     searchResultsCount: '{count} araç eşleşti',
     searchingAllCategories: 'Tüm kategorilerde aranıyor',
@@ -88,6 +91,8 @@ export default {
     supported: 'Desteklenen:',
     fileDetected: 'Dosya Algılandı — Uygun Araçlar',
     fileReadyHint: 'Seçtiğiniz araca otomatik aktarılır',
+    selectedFileLabel: 'Seçili dosya',
+    compatibleCount: '{count} uyumlu araç',
     clearFile: 'Seçili dosyayı temizle',
     clear: 'Temizle',
     noMatch: 'Bu dosya uzantısı için doğrudan eşleşen bir araç bulunamadı.',
@@ -107,7 +112,7 @@ export default {
   },
   overlay: {
     title: 'Dosyayı Bırakın',
-    subtitle: 'Doxweld dosya türünü otomatik algılayıp uygun aracı hemen açar.',
+    subtitle: 'Uyumlu araçları görmek için bırakın.',
   },
   dropzone: {
     promptMultiple: 'Dosyaları sürükleyip bırakın veya seçin',
@@ -258,23 +263,23 @@ export default {
   },
   categories: {
     'office-to-pdf': {
-      title: "OFFİCE'TEN PDF'YE",
+      title: "Office'ten PDF'ye",
       shortTitle: "Office'ten PDF'ye",
     },
     'other-to-pdf': {
-      title: "DİĞERLERİ PDF'YE",
+      title: "Diğerleri PDF'ye",
       shortTitle: "Diğerleri PDF'ye",
     },
     'pdf-to-other': {
-      title: "PDF'DEN DÖNÜŞTÜR",
+      title: "PDF'den Dönüştür",
       shortTitle: "PDF'den Dönüştür",
     },
     'organize-security': {
-      title: 'DÜZEN VE GÜVENLİK',
-      shortTitle: 'Düzen & Güvenlik',
+      title: 'Düzen ve Güvenlik',
+      shortTitle: 'Düzen ve Güvenlik',
     },
     'pdf-tools': {
-      title: 'PDF ARAÇLARI',
+      title: 'PDF Araçları',
       shortTitle: 'PDF Araçları',
     },
   },

@@ -24,20 +24,20 @@ function ParamControl({
   if (param.type === 'checkbox') {
     return (
       <div className="space-y-1">
-        <label className="flex cursor-pointer items-center gap-2.5 text-xs text-[var(--text-primary)]">
+        <label className="flex cursor-pointer items-center gap-2 text-[14px] text-[var(--text-primary)]">
           <input
             id={inputId}
             type="checkbox"
             disabled={disabled}
             checked={Boolean(value)}
             onChange={(e) => onChange(param.name, e.target.checked)}
-            className="h-4 w-4 rounded disabled:opacity-50"
+            className="h-4 w-4 rounded-[4px] disabled:opacity-50"
             style={{ accentColor: 'var(--accent)' }}
           />
           <span>{param.label}</span>
         </label>
         {hasError && (
-          <p id={errorId} role="alert" className="text-[11px]" style={{ color: 'var(--err-text)' }}>
+          <p id={errorId} role="alert" className="text-[12px]" style={{ color: 'var(--err-text)' }}>
             {error}
           </p>
         )}
@@ -46,18 +46,16 @@ function ParamControl({
   }
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
-        <label htmlFor={inputId} className="text-xs font-medium text-[var(--text-primary)]">
+    <div className="space-y-1">
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={inputId} className="text-[13px] font-medium text-[var(--text-primary)]">
           {param.label}
           {param.required && (
-            <span className="ml-1" style={{ color: 'var(--accent)' }}>
-              *
-            </span>
+            <span className="ml-1 text-[var(--text-secondary)]">*</span>
           )}
         </label>
         {param.type === 'range' && (
-          <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--accent-text)' }}>
+          <span className="text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
             {value}
           </span>
         )}
@@ -72,7 +70,7 @@ function ParamControl({
           aria-describedby={describedBy}
           aria-required={param.required || undefined}
           onChange={(e) => onChange(param.name, e.target.value)}
-          className="studio-input w-full rounded-xl px-3 py-2 text-xs transition disabled:opacity-50"
+          className="studio-input w-full rounded-[4px] px-3 py-1.5 text-[14px] disabled:opacity-50"
           style={errorStyle}
         >
           {(options || param.options || []).map((opt) => (
@@ -94,7 +92,7 @@ function ParamControl({
           aria-describedby={describedBy}
           aria-required={param.required || undefined}
           onChange={(e) => onChange(param.name, e.target.value)}
-          className="studio-input w-full rounded-xl px-3 py-2 text-xs transition disabled:opacity-50"
+          className="studio-input w-full rounded-[4px] px-3 py-1.5 text-[14px] disabled:opacity-50"
           style={errorStyle}
         />
       )}
@@ -127,7 +125,7 @@ function ParamControl({
             aria-describedby={describedBy}
             aria-required={param.required || undefined}
             onChange={(e) => onChange(param.name, e.target.value)}
-            className="studio-input w-full rounded-xl py-2 pl-3 pr-10 text-xs transition disabled:opacity-50"
+            className="studio-input w-full rounded-[4px] py-1.5 pl-3 pr-9 text-[14px] disabled:opacity-50"
             style={errorStyle}
           />
           <button
@@ -135,7 +133,7 @@ function ParamControl({
             disabled={disabled}
             onClick={() => onTogglePassword(param.name)}
             aria-label={showPassword ? t('params.hidePassword') : t('params.showPassword')}
-            className="absolute right-1.5 top-1/2 flex min-h-7 min-w-7 -translate-y-1/2 items-center justify-center rounded p-1.5 text-[var(--text-muted)] transition hover:text-[var(--text-primary)] disabled:opacity-40"
+            className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
           >
             {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
           </button>
@@ -165,19 +163,19 @@ function ParamControl({
                 : e.target.value,
             )
           }
-          className="studio-input w-full rounded-xl px-3 py-2 text-xs transition disabled:opacity-50"
+          className="studio-input w-full rounded-[4px] px-3 py-1.5 text-[14px] disabled:opacity-50"
           style={errorStyle}
         />
       )}
 
       {hasHint && (
-        <p id={hintId} className="text-[11px] leading-relaxed text-[var(--text-muted)]">
+        <p id={hintId} className="text-[12px] leading-relaxed text-[var(--text-muted)]">
           {param.hint}
         </p>
       )}
 
       {hasError && (
-        <p id={errorId} role="alert" className="text-[11px]" style={{ color: 'var(--err-text)' }}>
+        <p id={errorId} role="alert" className="text-[12px]" style={{ color: 'var(--err-text)' }}>
           {error}
         </p>
       )}
@@ -214,7 +212,7 @@ export default function ToolParamsForm({
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+    <div className="space-y-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-4">
       {standardParams.map((param) => (
         <ParamControl
           key={param.name}
@@ -231,13 +229,13 @@ export default function ToolParamsForm({
       ))}
 
       {advancedParams.length > 0 && (
-        <div className="border-t border-[var(--border-subtle)] pt-2.5">
+        <div className="border-t border-[var(--border)] pt-3">
           <button
             type="button"
             disabled={disabled}
             onClick={() => setAdvancedOpen((prev) => !prev)}
             aria-expanded={showAdvanced}
-            className="flex w-full items-center gap-1.5 text-[11px] font-semibold text-[var(--text-secondary)] transition hover:text-[var(--text-primary)] disabled:opacity-50"
+            className="flex w-full items-center gap-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-50"
           >
             {showAdvanced ? (
               <ChevronDown className="h-3.5 w-3.5 text-[var(--text-muted)]" />

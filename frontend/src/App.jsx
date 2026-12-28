@@ -15,7 +15,6 @@ import { useI18n } from './i18n/I18nContext'
 const RECENT_STORAGE_KEY = 'doxweld_recent_jobs'
 const AUTO_CHECK_UPDATES_KEY = 'doxweld_auto_check_updates'
 const THEME_STORAGE_KEY = 'doxweld_theme'
-const VIEW_MODE_STORAGE_KEY = 'doxweld_view_mode'
 const IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.tiff', '.tif', '.gif'])
 
 function loadTheme() {
@@ -27,14 +26,6 @@ function loadTheme() {
     return localStorage.getItem(THEME_STORAGE_KEY) === 'light' ? 'light' : 'dark'
   } catch {
     return 'dark'
-  }
-}
-
-function loadViewMode() {
-  try {
-    return localStorage.getItem(VIEW_MODE_STORAGE_KEY) === 'cards' ? 'cards' : 'matrix'
-  } catch {
-    return 'matrix'
   }
 }
 
@@ -103,7 +94,6 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [selectedToolId, setSelectedToolId] = useState(null)
   const [modalInitialFiles, setModalInitialFiles] = useState([])
-  const [hoveredToolId, setHoveredToolId] = useState(null)
   const [quickDropFile, setQuickDropFile] = useState(null)
   const [recentJobs, setRecentJobs] = useState(loadRecentJobs)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -112,7 +102,6 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState(null)
   const [autoCheckUpdates, setAutoCheckUpdates] = useState(loadAutoCheckUpdates)
   const [theme, setTheme] = useState(loadTheme)
-  const [layoutPreference, setLayoutPreference] = useState(loadViewMode)
   const dragDepthRef = useRef(0)
   const searchInputRef = useRef(null)
 
@@ -125,14 +114,6 @@ export default function App() {
     }
   }, [theme])
 
-  function handleChangeLayout(nextMode) {
-    setLayoutPreference(nextMode)
-    try {
-      localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode)
-    } catch {
-    }
-  }
-
   const localizedCategories = useMemo(
     () => CATEGORIES.map((cat) => localizeCategory(cat)),
     [localizeCategory],
@@ -144,10 +125,6 @@ export default function App() {
   const selectedTool = useMemo(
     () => (selectedToolId ? localizedTools.find((tool) => tool.id === selectedToolId) || null : null),
     [localizedTools, selectedToolId],
-  )
-  const hoveredTool = useMemo(
-    () => (hoveredToolId ? localizedTools.find((tool) => tool.id === hoveredToolId) || null : null),
-    [localizedTools, hoveredToolId],
   )
 
   const handleQuickDropFiles = useCallback((fileList) => {
@@ -179,6 +156,7 @@ export default function App() {
       setSelectedToolId(matches[0].id)
       return
     }
+    setActiveCategory('all')
     setQuickDropFile(first)
   }, [])
 
@@ -296,10 +274,24 @@ export default function App() {
     }
   }, [selectedTool, handleQuickDropFiles])
 
+  const matchingTools = useMemo(() => {
+    if (!quickDropFile) return []
+    const matchedIds = new Set(getMatchingTools(quickDropFile).map((item) => item.id))
+    return getMatchingTools(quickDropFile)
+      .map((item) => localizedTools.find((lt) => lt.id === item.id))
+      .filter((item) => item && matchedIds.has(item.id))
+  }, [quickDropFile, localizedTools])
+
+  const baseTools = quickDropFile ? matchingTools : localizedTools
+  const highlightedIds = useMemo(
+    () => (quickDropFile ? new Set(matchingTools.map((tool) => tool.id)) : null),
+    [quickDropFile, matchingTools],
+  )
+
   const filteredTools = useMemo(() => {
     const trimmed = query.trim()
     if (trimmed) {
-      return localizedTools.filter(
+      return baseTools.filter(
         (tool) =>
           matchesQuery(tool.title, trimmed) ||
           matchesQuery(tool.description, trimmed) ||
@@ -307,42 +299,17 @@ export default function App() {
       )
     }
     return activeCategory === 'all'
-      ? localizedTools
-      : localizedTools.filter((tool) => tool.categoryId === activeCategory)
-  }, [activeCategory, localizedTools, query])
-
-  const matchingTools = useMemo(() => {
-    const matchedIds = new Set(getMatchingTools(quickDropFile).map((item) => item.id))
-    return getMatchingTools(quickDropFile)
-      .map((item) => localizedTools.find((lt) => lt.id === item.id))
-      .filter((item) => item && matchedIds.has(item.id))
-  }, [quickDropFile, localizedTools])
-  const highlightedIds = useMemo(
-    () => (quickDropFile ? new Set(matchingTools.map((tool) => tool.id)) : null),
-    [quickDropFile, matchingTools],
-  )
-
-  const externalTools = health?.external_tools || {}
-  const readyCount = localizedTools.filter(
-    (tool) => !tool.requiresTool || Boolean(externalTools[tool.requiresTool]?.available),
-  ).length
+      ? baseTools
+      : baseTools.filter((tool) => tool.categoryId === activeCategory)
+  }, [activeCategory, baseTools, query])
 
   const activeCategoryObj = localizedCategories.find((cat) => cat.id === activeCategory)
   const isSearching = query.trim().length > 0
-  const showViewSwitch = activeCategory === 'all' && !isSearching
-  const viewMode = showViewSwitch ? layoutPreference : 'cards'
   const viewTitle = isSearching
     ? t('commandBar.searchResultsTitle', { query: query.trim() })
     : activeCategoryObj
       ? activeCategoryObj.shortTitle || activeCategoryObj.title
       : t('commandBar.allToolsTitle')
-  const viewSubtitle = isSearching
-    ? activeCategory !== 'all'
-      ? `${t('commandBar.searchResultsCount', { count: filteredTools.length })} · ${t('commandBar.searchingAllCategories')}`
-      : t('commandBar.searchResultsCount', { count: filteredTools.length })
-    : loading && !health
-      ? t('commandBar.checkingEngines')
-      : t('commandBar.readyCount', { ready: readyCount, total: localizedTools.length })
 
   function handleSelectTool(tool) {
     if (quickDropFile && highlightedIds?.has(tool.id)) {
@@ -350,11 +317,6 @@ export default function App() {
     } else {
       setModalInitialFiles([])
     }
-    setSelectedToolId(tool.id)
-  }
-
-  function handleOpenToolWithFile(tool, file) {
-    setModalInitialFiles([file])
     setSelectedToolId(tool.id)
   }
 
@@ -392,16 +354,12 @@ export default function App() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:flex-row">
+    <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:h-screen lg:flex-row lg:overflow-hidden">
       <Sidebar
         categories={localizedCategories}
-        tools={localizedTools}
+        tools={baseTools}
         activeCategory={activeCategory}
-        onSelectCategory={(id) => {
-          setActiveCategory(id)
-          setHoveredToolId(null)
-        }}
-        onSelectTool={handleSelectTool}
+        onSelectCategory={(id) => setActiveCategory(id)}
         health={health}
         error={error}
         loading={loading}
@@ -412,56 +370,52 @@ export default function App() {
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col bg-[var(--bg-surface)]">
+      <div className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)] lg:overflow-hidden">
         <CommandBar
           title={viewTitle}
-          subtitle={viewSubtitle}
+          count={filteredTools.length}
           query={query}
           onQueryChange={setQuery}
           searchInputRef={searchInputRef}
-          onPickFile={(file) => handleQuickDropFiles([file])}
-          showViewSwitch={showViewSwitch}
-          layoutPreference={layoutPreference}
-          onChangeLayout={handleChangeLayout}
+          onPickFiles={handleQuickDropFiles}
         />
 
-        <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 sm:py-5">
-          {error && (
-            <div role="alert" className="studio-badge-err rounded-xl px-4 py-3 text-xs">
-              {t('errors.localEngineDown', { detail: error })}
-            </div>
-          )}
+        <main className="flex-1 overflow-y-auto px-4 py-4">
+          <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-4">
+            {error && (
+              <div
+                role="alert"
+                className="rounded-[4px] border border-[var(--err-border)] bg-[var(--err-bg)] px-3 py-2 text-[13px] text-[var(--err-text)]"
+              >
+                {t('errors.localEngineDown', { detail: error })}
+              </div>
+            )}
 
-          <ExternalToolBanner health={health} refreshKey={refreshKey} />
+            <ExternalToolBanner health={health} refreshKey={refreshKey} />
 
-          <QuickDropBar
-            quickDropFile={quickDropFile}
-            matchingTools={matchingTools}
-            onQuickDropFiles={handleQuickDropFiles}
-            onClearQuickDrop={() => setQuickDropFile(null)}
-            onOpenToolWithFile={handleOpenToolWithFile}
-          />
+            <QuickDropBar
+              quickDropFile={quickDropFile}
+              compatibleCount={matchingTools.length}
+              onQuickDropFiles={handleQuickDropFiles}
+              onClearQuickDrop={() => setQuickDropFile(null)}
+            />
 
-          <ToolGrid
-            categories={localizedCategories}
-            tools={filteredTools}
-            health={health}
-            viewMode={viewMode}
-            showCategoryBadge={isSearching}
-            onSelectTool={handleSelectTool}
-            onHoverTool={(tool) => setHoveredToolId(tool?.id || null)}
-            highlightedIds={highlightedIds}
-          />
+            <ToolGrid
+              categories={localizedCategories}
+              tools={filteredTools}
+              health={health}
+              groupByCategory={activeCategory === 'all' && !isSearching}
+              emptyMessage={quickDropFile ? t('deck.noMatch') : t('grid.empty')}
+              onSelectTool={handleSelectTool}
+            />
 
-          <StudioBottomDeck
-            categories={localizedCategories}
-            tools={localizedTools}
-            health={health}
-            hoveredTool={hoveredTool}
-            recentJobs={recentJobs}
-            onSelectToolById={handleSelectToolById}
-            onClearRecent={handleClearRecent}
-          />
+            <StudioBottomDeck
+              tools={localizedTools}
+              recentJobs={recentJobs}
+              onSelectToolById={handleSelectToolById}
+              onClearRecent={handleClearRecent}
+            />
+          </div>
         </main>
       </div>
 
@@ -486,7 +440,7 @@ export default function App() {
       <UpdateModal
         open={updateModalOpen}
         onClose={() => setUpdateModalOpen(false)}
-        currentVersion={health?.version || '1.0.0'}
+        currentVersion={health?.version || '1.0.1'}
         autoCheckEnabled={autoCheckUpdates}
         onToggleAutoCheck={handleToggleAutoCheckUpdates}
         initialInfo={updateInfo}

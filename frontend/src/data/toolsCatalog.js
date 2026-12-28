@@ -1,27 +1,27 @@
 export const CATEGORIES = [
   {
     id: 'office-to-pdf',
-    title: "OFFİCE'TEN PDF'YE",
+    title: "Office'ten PDF'ye",
     shortTitle: "Office'ten PDF'ye",
   },
   {
     id: 'other-to-pdf',
-    title: "DİĞERLERİ PDF'YE",
+    title: "Diğerleri PDF'ye",
     shortTitle: "Diğerleri PDF'ye",
   },
   {
     id: 'pdf-to-other',
-    title: "PDF'DEN DÖNÜŞTÜR",
+    title: "PDF'den Dönüştür",
     shortTitle: "PDF'den Dönüştür",
   },
   {
     id: 'organize-security',
-    title: 'DÜZEN VE GÜVENLİK',
-    shortTitle: 'Düzen & Güvenlik',
+    title: 'Düzen ve Güvenlik',
+    shortTitle: 'Düzen ve Güvenlik',
   },
   {
     id: 'pdf-tools',
-    title: 'PDF ARAÇLARI',
+    title: 'PDF Araçları',
     shortTitle: 'PDF Araçları',
   },
 ]

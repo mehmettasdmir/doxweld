@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
+from backend.core.config import APP_VERSION
 from backend.main import app
 from backend.services import updater
 
@@ -111,7 +112,7 @@ def test_updater_check_newer_and_current():
     assert data["sha256_available"] is True
     assert data["can_auto_install"] is True
 
-    same_payload = dict(release_payload, tag_name="v1.0.0")
+    same_payload = dict(release_payload, tag_name=f"v{APP_VERSION}")
     with (
         patch("backend.services.updater.get_update_repo", return_value="acme/doxweld"),
         patch(

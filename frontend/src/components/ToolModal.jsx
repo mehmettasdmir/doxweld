@@ -604,7 +604,7 @@ export default function ToolModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: 'var(--backdrop-modal)' }}
       onMouseDown={(e) => {
         backdropMouseDownRef.current = e.target === e.currentTarget
@@ -623,18 +623,18 @@ export default function ToolModal({
         aria-labelledby="tool-modal-title"
         aria-describedby="tool-modal-desc"
         tabIndex={-1}
-        className={`studio-modal max-h-[90vh] w-full overflow-y-auto rounded-2xl ${
+        className={`studio-modal flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[4px] ${
           isVisualTool ? 'max-w-3xl' : 'max-w-xl'
         }`}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] px-6 py-4">
-          <div className="flex items-center gap-3.5">
-            <ToolIcon tool={tool} size="lg" />
-            <div>
-              <h3 id="tool-modal-title" className="text-base font-bold text-[var(--text-primary)]">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--border)] px-4 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <ToolIcon tool={tool} size="sm" />
+            <div className="min-w-0">
+              <h3 id="tool-modal-title" className="truncate text-[18px] font-semibold text-[var(--text-primary)]">
                 {tool.title}
               </h3>
-              <p id="tool-modal-desc" className="mt-0.5 text-xs text-[var(--text-muted)]">
+              <p id="tool-modal-desc" className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
                 {tool.description}
               </p>
             </div>
@@ -644,19 +644,20 @@ export default function ToolModal({
             disabled={submitting || saving}
             onClick={onClose}
             aria-label={t('modal.close')}
-            className="flex min-h-8 min-w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-chip)] p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--bg-chip-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4 px-6 py-5">
+        <form onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 space-y-4 overflow-y-auto p-4">
           {missingRequired && (
-            <div role="alert" className="studio-badge-warn flex flex-col gap-2.5 rounded-xl p-3.5 text-xs">
-              <div className="flex items-start gap-2.5">
+            <div role="alert" className="studio-badge-warn flex flex-col gap-2 rounded-[4px] p-3 text-[13px]">
+              <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
-                  <p className="font-semibold">
+                  <p className="font-medium">
                     {t('modal.missingRequiredTitle', { label: requiredLabel })}
                   </p>
                   <p className="mt-0.5 opacity-90">
@@ -669,7 +670,7 @@ export default function ToolModal({
                   <button
                     type="button"
                     onClick={onRefreshHealth}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--warn-border)] bg-[var(--bg-elevated)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:opacity-85"
+                    className="inline-flex h-7 items-center gap-1.5 rounded-[4px] border border-[var(--warn-border)] bg-[var(--bg-canvas)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     {t('modal.recheckEngines')}
@@ -680,14 +681,14 @@ export default function ToolModal({
           )}
 
           {!missingRequired && missingOptionalOffice && (
-            <div className="studio-badge-info flex items-start gap-2.5 rounded-xl p-3 text-xs">
+            <div className="flex items-start gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px] text-[var(--text-secondary)]">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{t('modal.missingOptionalOfficeNote')}</p>
             </div>
           )}
 
           {!missingRequired && missingOptional && (
-            <div className="studio-badge-info flex items-start gap-2.5 rounded-xl p-3 text-xs">
+            <div className="flex items-start gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px] text-[var(--text-secondary)]">
               <Info className="mt-0.5 h-4 w-4 shrink-0" />
               <p>{t('modal.missingOptionalNote', { label: optionalLabel })}</p>
             </div>
@@ -702,14 +703,14 @@ export default function ToolModal({
           />
 
           {inspecting && (
-            <div className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-[11px] text-[var(--text-secondary)]">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: 'var(--accent)' }} />
+            <div className="flex items-center gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] px-3 py-2 text-[13px] text-[var(--text-secondary)]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--text-secondary)]" />
               <span>{t('modal.inspecting')}</span>
             </div>
           )}
 
           {!inspecting && inspectError && (
-            <div className="studio-badge-warn flex items-center gap-2 rounded-xl px-3.5 py-2 text-[11px]">
+            <div className="studio-badge-warn flex items-center gap-2 rounded-[4px] px-3 py-2 text-[13px]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
               <span>{inspectError}</span>
             </div>
@@ -717,19 +718,19 @@ export default function ToolModal({
 
           {!inspecting && pdfInfo && (
             <div
-              className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-[11px] ${
+              className={`flex flex-wrap items-center justify-between gap-2 rounded-[4px] px-3 py-2 text-[13px] ${
                 blockedByEncryption
                   ? 'studio-badge-warn'
-                  : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+                  : 'border border-[var(--border)] bg-[var(--bg-panel)] text-[var(--text-secondary)]'
               }`}
             >
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 {pdfInfo.encrypted ? (
                   <Lock className="h-3.5 w-3.5 shrink-0" />
                 ) : (
-                  <FileText className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                  <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
                 )}
-                <span className="font-semibold text-[var(--text-primary)]">
+                <span className="font-medium text-[var(--text-primary)]">
                   {pdfInfo.encrypted
                     ? tool.id === 'unlock-pdf'
                       ? t('modal.encryptedUnlockReady')
@@ -737,7 +738,7 @@ export default function ToolModal({
                     : t('modal.pageCount', { count: pdfInfo.pages ?? '?' })}
                 </span>
                 <span className="text-[var(--text-muted)]">·</span>
-                <span>{formatBytes(pdfInfo.size_bytes)}</span>
+                <span className="tabular-nums">{formatBytes(pdfInfo.size_bytes)}</span>
                 {pdfInfo.title && (
                   <>
                     <span className="text-[var(--text-muted)]">·</span>
@@ -750,7 +751,7 @@ export default function ToolModal({
                 <button
                   type="button"
                   onClick={() => onSwitchTool('unlock-pdf', files)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--warn-border)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition hover:opacity-85"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--warn-border)] bg-[var(--bg-canvas)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                 >
                   <Unlock className="h-3.5 w-3.5" />
                   {t('modal.openInUnlock')}
@@ -829,10 +830,10 @@ export default function ToolModal({
           )}
 
           {activePdfFile && tool.id === 'clean-metadata-pdf' && pdfInfo && (
-            <div className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-xs">
-              <p className="font-semibold text-[var(--text-primary)]">{t('modal.metadataPreviewTitle')}</p>
+            <div className="space-y-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3 text-[13px]">
+              <p className="font-medium text-[var(--text-primary)]">{t('modal.metadataPreviewTitle')}</p>
               {metaEntries.length === 0 && !pdfInfo.has_xmp ? (
-                <p className="text-[11px]" style={{ color: 'var(--ok-text)' }}>
+                <p className="text-[12px]" style={{ color: 'var(--ok-text)' }}>
                   {t('modal.metadataClean')}
                 </p>
               ) : (
@@ -840,16 +841,16 @@ export default function ToolModal({
                   {metaEntries.map(([key, val]) => (
                     <div
                       key={key}
-                      className="flex items-start justify-between gap-3 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px]"
+                      className="flex items-start justify-between gap-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[12px]"
                     >
-                      <span className="shrink-0 font-semibold text-[var(--text-muted)]">{key}</span>
+                      <span className="shrink-0 font-medium text-[var(--text-secondary)]">{key}</span>
                       <span className="truncate text-[var(--text-primary)]" title={val}>
                         {val}
                       </span>
                     </div>
                   ))}
                   {pdfInfo.has_xmp && (
-                    <div className="studio-badge-warn rounded-lg px-2.5 py-1.5 text-[11px]">
+                    <div className="studio-badge-warn rounded-[4px] px-2.5 py-1.5 text-[12px]">
                       {t('modal.metadataXmpPresent')}
                     </div>
                   )}
@@ -860,7 +861,7 @@ export default function ToolModal({
 
           {(submitting || progress > 0) && (
             <div className="space-y-1.5" aria-live="polite">
-              <div className="flex items-center justify-between text-[11px] tabular-nums text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between text-[12px] tabular-nums text-[var(--text-secondary)]">
                 <span>
                   {isProcessing
                     ? t('progress.processingElapsed', { seconds: elapsedSec })
@@ -873,24 +874,20 @@ export default function ToolModal({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={isProcessing ? undefined : progress}
-                className="h-2 overflow-hidden rounded-full bg-[var(--bg-chip)]"
+                className="h-1.5 overflow-hidden rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)]"
               >
                 <div
-                  className={`h-full rounded-full transition-all duration-200 ${
-                    isProcessing ? 'w-full animate-pulse opacity-85' : ''
+                  className={`h-full bg-[var(--text-primary)] ${
+                    isProcessing ? 'w-full animate-pulse opacity-80' : ''
                   }`}
-                  style={
-                    isProcessing
-                      ? { backgroundColor: 'var(--accent)' }
-                      : { width: `${progress}%`, backgroundColor: 'var(--accent)' }
-                  }
+                  style={isProcessing ? undefined : { width: `${progress}%` }}
                 />
               </div>
             </div>
           )}
 
           {error && (
-            <div role="alert" className="studio-badge-err rounded-xl p-3 text-xs">
+            <div role="alert" className="studio-badge-err rounded-[4px] p-3 text-[13px]">
               {error}
             </div>
           )}
@@ -899,13 +896,13 @@ export default function ToolModal({
             <div
               role="status"
               aria-live="polite"
-              className={`space-y-2 rounded-xl p-3.5 text-xs ${
+              className={`space-y-2 rounded-[4px] p-3 text-[13px] ${
                 isZeroRedact ? 'studio-badge-warn' : 'studio-badge-ok'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 font-semibold">
+                  <div className="flex items-center gap-2 font-medium">
                     {isZeroRedact ? (
                       <AlertTriangle className="h-4 w-4 shrink-0" />
                     ) : (
@@ -918,7 +915,7 @@ export default function ToolModal({
                     </span>
                   </div>
                   {result.sizeSummary && (
-                    <p className="mt-0.5 pl-6 text-[11px] opacity-90">
+                    <p className="mt-0.5 pl-6 text-[12px] opacity-90">
                       {t('modal.sizeLabel', { summary: result.sizeSummary })}
                     </p>
                   )}
@@ -927,44 +924,45 @@ export default function ToolModal({
                   type="button"
                   disabled={saving}
                   onClick={() => saveResultBlob(result, true)}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-50"
                 >
                   <Download className="h-3.5 w-3.5" />
                   {saving ? t('modal.saving') : t('modal.saveCopy')}
                 </button>
               </div>
-              {isZeroRedact && <p className="text-[11px] opacity-90">{t('modal.zeroRedactBody')}</p>}
+              {isZeroRedact && <p className="text-[12px] opacity-90">{t('modal.zeroRedactBody')}</p>}
               {result.savedPath && (
-                <p className="truncate text-[11px] opacity-90" title={result.savedPath}>
+                <p className="truncate text-[12px] opacity-90" title={result.savedPath}>
                   {t('modal.savedTo', { path: result.savedPath })}
                 </p>
               )}
               {result.cancelled && (
-                <p className="text-[11px]" style={{ color: 'var(--warn-text)' }}>
+                <p className="text-[12px]" style={{ color: 'var(--warn-text)' }}>
                   {t('modal.saveCancelled')}
                 </p>
               )}
               {!isZeroRedact && result.count !== null && result.count !== undefined && (
-                <p className="text-[11px] opacity-90">
+                <p className="text-[12px] opacity-90">
                   {tool.id === 'clean-metadata-pdf'
                     ? t('modal.cleanedMetaCount', { count: result.count })
                     : t('modal.redactedCount', { count: result.count })}
                 </p>
               )}
               {result.notice && (
-                <p className="text-[11px]" style={{ color: 'var(--warn-text)' }}>
+                <p className="text-[12px]" style={{ color: 'var(--warn-text)' }}>
                   {result.notice}
                 </p>
               )}
             </div>
           )}
+          </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[var(--border)] bg-[var(--bg-panel)] px-4 py-3">
             {submitting ? (
               <button
                 type="button"
                 onClick={handleCancelSubmit}
-                className="studio-badge-err rounded-xl px-4 py-2 text-xs font-semibold transition hover:opacity-85"
+                className="h-8 rounded-[4px] border border-[var(--err-border)] bg-[var(--err-bg)] px-3 text-[14px] font-medium text-[var(--err-text)] hover:opacity-90"
               >
                 {t('modal.cancel')}
               </button>
@@ -973,7 +971,7 @@ export default function ToolModal({
                 type="button"
                 disabled={saving}
                 onClick={onClose}
-                className="rounded-xl border border-[var(--border-strong)] bg-[var(--bg-chip)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-chip-hover)] disabled:opacity-40"
+                className="h-8 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-3 text-[14px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40"
               >
                 {t('modal.close')}
               </button>
@@ -981,7 +979,7 @@ export default function ToolModal({
             <button
               type="submit"
               disabled={submitDisabled}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 text-[14px] font-medium text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               {submitting ? t('modal.processing') : tool.actionLabel}

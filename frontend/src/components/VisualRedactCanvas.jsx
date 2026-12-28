@@ -121,9 +121,9 @@ export default function VisualRedactCanvas({
   }
 
   return (
-    <div className="space-y-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="font-semibold text-[var(--text-primary)]">
+    <div className="space-y-3 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+        <span className="font-medium text-[var(--text-primary)]">
           {t('visual.redactHint', { count: boxes.length })}
         </span>
         <div className="flex items-center gap-1.5">
@@ -132,7 +132,7 @@ export default function VisualRedactCanvas({
               type="button"
               disabled={disabled}
               onClick={clearPageBoxes}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              className="inline-flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2 py-1 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             >
               <Trash2 className="h-3 w-3" />
               {t('visual.clearPage')}
@@ -143,18 +143,18 @@ export default function VisualRedactCanvas({
               type="button"
               disabled={disabled}
               onClick={() => onAreasChange?.('')}
-              className="studio-badge-err rounded-lg px-2 py-1 text-[11px] font-medium hover:opacity-85"
+              className="studio-badge-err rounded-[4px] px-2 py-1 text-[12px] font-medium hover:opacity-85"
             >
               {t('visual.clearAllBoxes')}
             </button>
           )}
-          <div className="flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1 py-0.5">
+          <div className="flex items-center gap-1 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-1 py-0.5">
             <button
               type="button"
               disabled={pageNum <= 1 || loading}
               onClick={() => setPageNum((p) => Math.max(1, p - 1))}
               aria-label={t('visual.prevPage')}
-              className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-chip)] disabled:opacity-35"
+              className="rounded-[4px] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
             </button>
@@ -166,7 +166,7 @@ export default function VisualRedactCanvas({
               disabled={pageNum >= pageCount || loading}
               onClick={() => setPageNum((p) => Math.min(pageCount, p + 1))}
               aria-label={t('visual.nextPage')}
-              className="rounded p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-chip)] disabled:opacity-35"
+              className="rounded-[4px] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
             >
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
@@ -175,16 +175,16 @@ export default function VisualRedactCanvas({
       </div>
 
       {loading && !preview && (
-        <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--text-secondary)]">
-          <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--accent)' }} />
+        <div className="flex items-center justify-center gap-2 py-8 text-[13px] text-[var(--text-secondary)]">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--text-secondary)]" />
           <span>{t('visual.loadingPage')}</span>
         </div>
       )}
 
-      {error && <div className="studio-badge-warn rounded-lg px-3 py-2 text-xs">{error}</div>}
+      {error && <div className="studio-badge-warn rounded-[4px] px-3 py-2 text-[13px]">{error}</div>}
 
       {preview && (
-        <div className="flex justify-center overflow-auto rounded-lg bg-black/25 p-2">
+        <div className="flex justify-center overflow-auto rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] p-2">
           <div
             ref={containerRef}
             onPointerDown={handlePointerDown}
@@ -196,7 +196,7 @@ export default function VisualRedactCanvas({
               src={preview.data_url}
               alt={t('visual.pageLabel', { page: pageNum })}
               draggable={false}
-              className="block max-h-[380px] w-auto rounded-sm shadow-md"
+              className="block max-h-[380px] w-auto border border-[var(--border)]"
             />
             {currentBoxes.map(({ box, index }) => {
               const isRatio =
@@ -217,7 +217,7 @@ export default function VisualRedactCanvas({
                     type="button"
                     onClick={() => removeBox(index)}
                     aria-label={t('visual.removeBox')}
-                    className="absolute -top-2 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-white shadow hover:bg-red-500"
+                    className="absolute -top-2 -right-2 flex h-4 w-4 items-center justify-center rounded-[4px] bg-red-600 text-white hover:bg-red-500"
                   >
                     <X className="h-2.5 w-2.5" />
                   </button>

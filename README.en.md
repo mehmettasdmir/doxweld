@@ -32,7 +32,7 @@ An offline, ad-free desktop PDF studio for Windows. Combines **36 PDF tools acro
 ## Installation (Windows x64)
 
 ### Installer Wizard (Recommended)
-1. Download `Doxweld-Setup-1.0.0.exe` (`~52 MB`) from the [Releases page](https://github.com/mehmettasdmir/doxweld/releases/latest).
+1. Download `Doxweld-Setup-1.0.1.exe` (`~52 MB`) from the [Releases page](https://github.com/mehmettasdmir/doxweld/releases/latest).
 2. Choose English or Turkish setup language; optionally select **Ghostscript**, **LibreOffice**, or the **right-click menu** component.
 3. The app installs to `%LOCALAPPDATA%\Programs\Doxweld` and opens when setup completes.
 
@@ -46,7 +46,7 @@ Because builds do not yet have code signing, **Windows SmartScreen** may show a 
 Verify your download against `SHA256SUMS.txt` in PowerShell:
 
 ```powershell
-Get-FileHash .\Doxweld-Setup-1.0.0.exe -Algorithm SHA256
+Get-FileHash .\Doxweld-Setup-1.0.1.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
@@ -88,7 +88,7 @@ backend\.venv\Scripts\python.exe build_app.py --mode onedir
 backend\.venv\Scripts\python.exe build_app.py --mode onefile
 backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/doxweld
 ```
-- `--mode onedir`: Builds the fast-startup `dist\Doxweld\Doxweld.exe` folder (including `_internal\`), compiles `dist\Doxweld-Setup-1.0.0.exe` when Inno Setup is installed, and writes `dist\SHA256SUMS.txt`.
+- `--mode onedir`: Builds the fast-startup `dist\Doxweld\Doxweld.exe` folder (including `_internal\`), compiles `dist\Doxweld-Setup-1.0.1.exe` when Inno Setup is installed, and writes `dist\SHA256SUMS.txt`.
 - `--mode onefile`: Builds the standalone single-file `dist\Doxweld.exe`, packages it into `dist\Doxweld-Windows-x64.zip`, and writes `dist\SHA256SUMS.txt`.
 - `--mode all --repo mehmettasdmir/doxweld`: Builds both the installer (`onedir` + Inno Setup) and the standalone portable ZIP (`onefile`), writes combined `dist\SHA256SUMS.txt`, and embeds the update repository slug.
 
@@ -97,8 +97,8 @@ backend\.venv\Scripts\python.exe build_app.py --mode all --repo mehmettasdmir/do
 Pushing a `v*` tag triggers GitHub Actions to run tests and publish the installer, portable ZIP, and `SHA256SUMS.txt` on the Releases page:
 
 ```powershell
-git tag v1.0.0
-git push origin main v1.0.0
+git tag v1.0.1
+git push origin main v1.0.1
 ```
 
 ## License

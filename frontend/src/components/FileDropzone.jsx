@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, File, Trash2, UploadCloud } from 'lucide-react'
+import { ArrowDown, ArrowUp, File, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -160,14 +160,13 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
             setDragging(false)
             if (!disabled) addFiles(e.dataTransfer.files)
           }}
-          className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-xs transition ${
-            dragging ? 'studio-badge-accent' : 'studio-badge-ok'
-          }`}
+          className="flex items-center justify-between gap-3 rounded-[4px] border bg-[var(--bg-panel)] px-3 py-2 text-[14px]"
+          style={{ borderColor: dragging ? 'var(--accent)' : 'var(--border)' }}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <File className="h-4 w-4 shrink-0" />
-            <span className="truncate font-semibold text-[var(--text-primary)]">{files[0].name}</span>
-            <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+          <div className="flex min-w-0 items-center gap-2">
+            <File className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+            <span className="truncate font-medium text-[var(--text-primary)]">{files[0].name}</span>
+            <span className="shrink-0 text-[13px] tabular-nums text-[var(--text-muted)]">
               {formatBytes(files[0].size)}
             </span>
           </div>
@@ -178,7 +177,7 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
               onClick={() => {
                 if (!disabled) inputRef.current?.click()
               }}
-              className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-hover)] disabled:opacity-40"
+              className="h-7 rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)] px-2.5 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] disabled:opacity-40"
             >
               {t('dropzone.changeFile')}
             </button>
@@ -186,7 +185,7 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
               type="button"
               disabled={disabled}
               onClick={() => removeAt(0)}
-              className="flex min-h-7 min-w-7 items-center justify-center rounded-lg p-1.5 text-[var(--text-muted)] transition hover:bg-[var(--err-bg)] hover:text-[var(--err-text)] disabled:opacity-30"
+              className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--err-bg)] hover:text-[var(--err-text)] disabled:opacity-30"
               title={t('dropzone.remove')}
               aria-label={t('dropzone.removeAria', { name: files[0].name })}
             >
@@ -226,22 +225,18 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
             setDragging(false)
             if (!disabled) addFiles(e.dataTransfer.files)
           }}
-          className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-7 text-center transition ${
-            disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+          className={`flex flex-col items-center justify-center rounded-[4px] border border-dashed bg-[var(--bg-panel)] px-4 py-5 text-center ${
+            disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-[var(--bg-hover)]'
           }`}
           style={{
-            borderColor: dragging ? 'var(--focus-ring)' : 'var(--border-strong)',
-            backgroundColor: dragging ? 'var(--accent-soft)' : 'var(--bg-surface)',
+            borderColor: dragging ? 'var(--accent)' : 'var(--border)',
+            backgroundColor: dragging ? 'var(--accent-soft)' : undefined,
           }}
         >
-          <UploadCloud
-            className="mb-2 h-8 w-8"
-            style={{ color: dragging ? 'var(--accent)' : 'var(--text-muted)' }}
-          />
-          <p className="text-sm font-semibold text-[var(--text-primary)]">
+          <p className="text-[14px] font-medium text-[var(--text-primary)]">
             {multiple ? t('dropzone.promptMultiple') : t('dropzone.promptSingle')}
           </p>
-          <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+          <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
             {showAllFormats ? extensionList.join(', ') : formatSummary} ·{' '}
             {t('dropzone.maxLabel', { max: MAX_UPLOAD_MB })}
           </p>
@@ -253,8 +248,7 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
                 e.stopPropagation()
                 setShowAllFormats((prev) => !prev)
               }}
-              className="mt-1.5 rounded px-2 py-0.5 text-[11px] font-semibold transition hover:opacity-80"
-              style={{ color: 'var(--accent-text)' }}
+              className="mt-1 text-[12px] text-[var(--text-secondary)] underline hover:text-[var(--text-primary)]"
             >
               {showAllFormats
                 ? t('dropzone.hideFormats')
@@ -277,7 +271,10 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
       />
 
       {rejectedMessage && (
-        <p role="alert" className="studio-badge-warn rounded-lg px-3 py-2 text-[11px]">
+        <p
+          role="alert"
+          className="rounded-[4px] border border-[var(--warn-border)] bg-[var(--warn-bg)] px-3 py-2 text-[12px] text-[var(--warn-text)]"
+        >
           {rejectedMessage}
         </p>
       )}
@@ -285,8 +282,8 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
       {!isCompactSingle && files.length > 0 && (
         <div className="space-y-2">
           {multiple && (
-            <div className="flex items-center justify-between px-1 text-[11px] text-[var(--text-muted)]">
-              <span>
+            <div className="flex items-center justify-between px-1 text-[12px] text-[var(--text-muted)]">
+              <span className="tabular-nums">
                 {t('dropzone.totalCount', {
                   count: files.length,
                   size: formatBytes(totalBytes),
@@ -300,23 +297,23 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
                   setRejectedMessage('')
                   onChange([])
                 }}
-                className="rounded px-2 py-0.5 font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-chip)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                className="rounded-[4px] px-2 py-0.5 text-[12px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
               >
                 {t('dropzone.clearAll')}
               </button>
             </div>
           )}
 
-          <ul className="max-h-44 space-y-1.5 overflow-y-auto pr-1">
+          <ul className="max-h-44 divide-y divide-[var(--border)] overflow-y-auto rounded-[4px] border border-[var(--border)] bg-[var(--bg-canvas)]">
             {files.map((file, index) => (
               <li
                 key={getStableKey(file)}
-                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs"
+                className="flex items-center justify-between gap-2 px-3 py-2 text-[13px]"
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <File className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
                   <span className="truncate font-medium text-[var(--text-primary)]">{file.name}</span>
-                  <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+                  <span className="shrink-0 text-[12px] tabular-nums text-[var(--text-muted)]">
                     {formatBytes(file.size)}
                   </span>
                 </div>
@@ -327,7 +324,7 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
                         type="button"
                         onClick={() => move(index, -1)}
                         disabled={disabled || index === 0}
-                        className="flex min-h-7 min-w-7 items-center justify-center rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-chip)] hover:text-[var(--text-primary)] disabled:opacity-30"
+                        className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-30"
                         title={t('dropzone.moveUp')}
                         aria-label={t('dropzone.moveUpAria', { name: file.name })}
                       >
@@ -337,7 +334,7 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
                         type="button"
                         onClick={() => move(index, 1)}
                         disabled={disabled || index === files.length - 1}
-                        className="flex min-h-7 min-w-7 items-center justify-center rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--bg-chip)] hover:text-[var(--text-primary)] disabled:opacity-30"
+                        className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-30"
                         title={t('dropzone.moveDown')}
                         aria-label={t('dropzone.moveDownAria', { name: file.name })}
                       >
@@ -349,7 +346,7 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
                     type="button"
                     disabled={disabled}
                     onClick={() => removeAt(index)}
-                    className="flex min-h-7 min-w-7 items-center justify-center rounded p-1.5 text-[var(--text-muted)] hover:bg-[var(--err-bg)] hover:text-[var(--err-text)] disabled:opacity-30"
+                    className="flex h-7 w-7 items-center justify-center rounded-[4px] text-[var(--text-muted)] hover:bg-[var(--err-bg)] hover:text-[var(--err-text)] disabled:opacity-30"
                     title={t('dropzone.remove')}
                     aria-label={t('dropzone.removeAria', { name: file.name })}
                   >

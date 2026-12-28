@@ -23,9 +23,12 @@ export default {
     themeDark: 'Dark',
     themeLight: 'Light',
     toggleTheme: 'Toggle theme',
+    statusTitle: 'Engine status',
+    langTr: 'Türkçe',
+    langEn: 'English',
   },
   commandBar: {
-    allToolsTitle: 'All PDF Tools',
+    allToolsTitle: 'All Tools',
     searchResultsTitle: 'Results for "{query}"',
     searchResultsCount: '{count} tools matched',
     searchingAllCategories: 'Searching all categories',
@@ -88,6 +91,8 @@ export default {
     supported: 'Supported:',
     fileDetected: 'File Detected — Matching Tools',
     fileReadyHint: 'Auto-loaded into any matching tool',
+    selectedFileLabel: 'Selected file',
+    compatibleCount: '{count} compatible tools',
     clearFile: 'Clear selected file',
     clear: 'Clear',
     noMatch: 'No tool directly matches this file extension.',
@@ -107,7 +112,7 @@ export default {
   },
   overlay: {
     title: 'Drop Your File',
-    subtitle: 'Doxweld detects the file type and opens matching tools automatically.',
+    subtitle: 'Drop to show compatible tools.',
   },
   dropzone: {
     promptMultiple: 'Drag and drop files here, or browse',
@@ -258,23 +263,23 @@ export default {
   },
   categories: {
     'office-to-pdf': {
-      title: 'OFFICE TO PDF',
+      title: 'Office to PDF',
       shortTitle: 'Office to PDF',
     },
     'other-to-pdf': {
-      title: 'OTHER TO PDF',
+      title: 'Other to PDF',
       shortTitle: 'Other to PDF',
     },
     'pdf-to-other': {
-      title: 'CONVERT FROM PDF',
+      title: 'Convert from PDF',
       shortTitle: 'Convert from PDF',
     },
     'organize-security': {
-      title: 'ORGANIZE & SECURITY',
+      title: 'Organize & Security',
       shortTitle: 'Organize & Security',
     },
     'pdf-tools': {
-      title: 'PDF TOOLS',
+      title: 'PDF Tools',
       shortTitle: 'PDF Tools',
     },
   },
