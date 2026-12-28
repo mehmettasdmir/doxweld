@@ -1,5 +1,7 @@
+from functools import lru_cache
 import re
 import shutil
+import time
 import uuid
 import zipfile
 from pathlib import Path
@@ -20,6 +22,13 @@ _WINDOWS_RESERVED = {
 _XML_CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
+MAX_UPLOAD_FILES = 100
+MAX_TOTAL_UPLOAD_BYTES = 400 * 1024 * 1024
+MAX_PIXMAP_PIXELS = 36_000_000
+MAX_PDF_PROCESS_PAGES = 1000
+_STALE_TEMP_SECONDS = 24 * 3600
+
+
 def create_job_dir() -> Path:
     job_dir = TEMP_DIR / uuid.uuid4().hex
     job_dir.mkdir(parents=True, exist_ok=True)
@@ -31,10 +40,62 @@ def cleanup_dir(path: Path) -> None:
         shutil.rmtree(path, ignore_errors=True)
 
 
+def prune_stale_temp_dirs(max_age_seconds: float = _STALE_TEMP_SECONDS) -> int:
+    if not TEMP_DIR.is_dir():
+        return 0
+    cutoff = time.time() - max_age_seconds
+    removed = 0
+    for entry in TEMP_DIR.iterdir():
+        try:
+            if entry.name == "doxweld.log":
+                continue
+            if entry.stat().st_mtime >= cutoff:
+                continue
+            if entry.is_dir():
+                shutil.rmtree(entry, ignore_errors=True)
+                removed += 1
+            elif entry.is_file():
+                entry.unlink(missing_ok=True)
+                removed += 1
+        except OSError:
+            continue
+    return removed
+
+
+def validate_zip_limits(
+    zip_path: Path,
+    max_uncompressed_bytes: int = 250 * 1024 * 1024,
+    max_entries: int = 10000,
+    max_ratio: float = 200.0,
+) -> None:
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            infos = zf.infolist()
+            if len(infos) > max_entries:
+                raise ValueError("Arşiv çok fazla dosya içeriyor.")
+            total_uncompressed = 0
+            total_compressed = 0
+            for info in infos:
+                if info.file_size < 0:
+                    raise ValueError("Geçersiz arşiv girdisi.")
+                total_uncompressed += info.file_size
+                total_compressed += max(info.compress_size, 0)
+                if total_uncompressed > max_uncompressed_bytes:
+                    raise ValueError("Arşivin açılmış boyutu güvenlik sınırını aşıyor.")
+                if info.file_size > 10 * 1024 * 1024 and info.compress_size > 0:
+                    if (info.file_size / info.compress_size) > max_ratio:
+                        raise ValueError("Şüpheli sıkıştırma oranı (arşiv bombası koruması).")
+            if total_uncompressed > 10 * 1024 * 1024 and total_compressed > 0:
+                if (total_uncompressed / total_compressed) > max_ratio:
+                    raise ValueError("Şüpheli sıkıştırma oranı (arşiv bombası koruması).")
+    except zipfile.BadZipFile as exc:
+        raise ValueError("Geçersiz veya bozuk arşiv dosyası.") from exc
+
+
 def sanitize_filename(filename: str | None, fallback: str = "file") -> str:
     raw = Path(filename or fallback).name.strip()
-    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f;]', "_", raw)
-    cleaned = cleaned.rstrip(". ")
+    cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f;%]', "_", raw)
+    cleaned = cleaned.rstrip(". ").lstrip("-")
     if not cleaned or cleaned in (".", ".."):
         cleaned = fallback
     stem = Path(cleaned).stem
@@ -60,6 +121,7 @@ def turkish_fold(text: str) -> str:
     )
 
 
+@lru_cache(maxsize=1)
 def get_unicode_font_path() -> str | None:
     candidates = [
         r"C:\Windows\Fonts\arial.ttf",
@@ -78,11 +140,16 @@ def ensure_not_encrypted(doc, label: str = "Bu işlem") -> None:
         raise ValueError(f"{label} şifreli PDF dosyalarında kullanılamaz. Önce 'PDF kilidini aç' aracını kullanın.")
 
 
-async def save_upload(upload: UploadFile, target_dir: Path, prefix: str = "") -> Path:
+async def save_upload(
+    upload: UploadFile,
+    target_dir: Path,
+    prefix: str = "",
+    max_bytes: int | None = None,
+) -> Path:
     target_dir.mkdir(parents=True, exist_ok=True)
     safe_name = sanitize_filename(upload.filename)
     destination = target_dir / f"{prefix}{safe_name}"
-    max_bytes = MAX_UPLOAD_MB * 1024 * 1024
+    effective_max = max_bytes if max_bytes is not None else MAX_UPLOAD_MB * 1024 * 1024
     written = 0
     too_large = False
     try:
@@ -92,7 +159,7 @@ async def save_upload(upload: UploadFile, target_dir: Path, prefix: str = "") ->
                 if not chunk:
                     break
                 written += len(chunk)
-                if written > max_bytes:
+                if written > effective_max:
                     too_large = True
                     break
                 handle.write(chunk)
@@ -100,9 +167,10 @@ async def save_upload(upload: UploadFile, target_dir: Path, prefix: str = "") ->
         await upload.close()
     if too_large:
         destination.unlink(missing_ok=True)
+        limit_mb = round(effective_max / (1024 * 1024), 1)
         raise HTTPException(
             status_code=413,
-            detail=f"Dosya boyutu {MAX_UPLOAD_MB} MB sınırını aşıyor.",
+            detail=f"Dosya boyutu {limit_mb:g} MB sınırını aşıyor.",
         )
     return destination
 

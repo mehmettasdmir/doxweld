@@ -28,6 +28,13 @@ export default function VisualSignCanvas({
   const hasStrokeRef = useRef(false)
   const pageBoxRef = useRef(null)
   const draggingSigRef = useRef(false)
+  const latestValueRef = useRef(value)
+  const pageNumRef = useRef(pageNum)
+  const applyAllRef = useRef(applyAll)
+
+  latestValueRef.current = value
+  pageNumRef.current = pageNum
+  applyAllRef.current = applyAll
 
   useEffect(() => {
     setPageNum(1)
@@ -56,15 +63,22 @@ export default function VisualSignCanvas({
     }
   }, [file, pageNum])
 
-  function emitUpdate(patch) {
-    const next = { ...value, ...patch }
-    next.page = applyAll ? 0 : pageNum
+  function emitUpdate(patch, nextPageNum = pageNumRef.current, nextApplyAll = applyAllRef.current) {
+    const next = { ...latestValueRef.current, ...patch }
+    next.page = nextApplyAll ? 0 : nextPageNum
+    latestValueRef.current = next
     onChange?.(next)
   }
 
-  useEffect(() => {
-    onChange?.({ ...value, page: applyAll ? 0 : pageNum })
-  }, [pageNum, applyAll])
+  function changePage(nextPage) {
+    setPageNum(nextPage)
+    emitUpdate({}, nextPage, applyAllRef.current)
+  }
+
+  function toggleApplyAll(checked) {
+    setApplyAll(checked)
+    emitUpdate({}, pageNumRef.current, checked)
+  }
 
   function getPadPos(event) {
     const canvas = padRef.current
@@ -124,6 +138,7 @@ export default function VisualSignCanvas({
 
   function handleUploadSignature(event) {
     const picked = event.target.files?.[0]
+    event.target.value = ''
     if (!picked) return
     const reader = new FileReader()
     reader.onload = () => {
@@ -214,20 +229,24 @@ export default function VisualSignCanvas({
         )}
       </div>
 
-      {sourceMode === 'draw' ? (
-        <div className="overflow-hidden rounded-[4px] border border-[var(--border)] bg-white">
-          <canvas
-            ref={padRef}
-            width={520}
-            height={140}
-            onPointerDown={handlePadDown}
-            onPointerMove={handlePadMove}
-            onPointerUp={handlePadUp}
-            onPointerLeave={handlePadUp}
-            className="block h-28 w-full cursor-crosshair touch-none"
-          />
-        </div>
-      ) : (
+      <div
+        className={`overflow-hidden rounded-[4px] border border-[var(--border)] bg-white ${
+          sourceMode === 'draw' ? '' : 'hidden'
+        }`}
+      >
+        <canvas
+          ref={padRef}
+          width={520}
+          height={140}
+          onPointerDown={handlePadDown}
+          onPointerMove={handlePadMove}
+          onPointerUp={handlePadUp}
+          onPointerCancel={handlePadUp}
+          onPointerLeave={handlePadUp}
+          className="block h-28 w-full cursor-crosshair touch-none"
+        />
+      </div>
+      {sourceMode === 'upload' && (
         <label className="flex cursor-pointer items-center justify-center gap-2 rounded-[4px] border border-dashed border-[var(--border)] bg-[var(--bg-canvas)] px-4 py-4 text-[13px] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]">
           <Upload className="h-4 w-4 text-[var(--text-secondary)]" />
           <span>{value.file ? value.file.name : t('visual.pickSignatureImage')}</span>
@@ -245,7 +264,7 @@ export default function VisualSignCanvas({
           <input
             type="checkbox"
             checked={applyAll}
-            onChange={(e) => setApplyAll(e.target.checked)}
+            onChange={(e) => toggleApplyAll(e.target.checked)}
             className="h-3.5 w-3.5"
             style={{ accentColor: 'var(--accent)' }}
           />
@@ -273,7 +292,7 @@ export default function VisualSignCanvas({
           <button
             type="button"
             disabled={pageNum <= 1 || loading}
-            onClick={() => setPageNum((p) => Math.max(1, p - 1))}
+            onClick={() => changePage(Math.max(1, pageNum - 1))}
             aria-label={t('visual.prevPage')}
             className="rounded-[4px] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
           >
@@ -285,7 +304,7 @@ export default function VisualSignCanvas({
           <button
             type="button"
             disabled={pageNum >= pageCount || loading}
-            onClick={() => setPageNum((p) => Math.min(pageCount, p + 1))}
+            onClick={() => changePage(Math.min(pageCount, pageNum + 1))}
             aria-label={t('visual.nextPage')}
             className="rounded-[4px] p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] disabled:opacity-35"
           >
@@ -319,6 +338,9 @@ export default function VisualSignCanvas({
                 if (draggingSigRef.current) moveSignatureFromEvent(e)
               }}
               onPointerUp={() => {
+                draggingSigRef.current = false
+              }}
+              onPointerCancel={() => {
                 draggingSigRef.current = false
               }}
               className="relative max-w-full cursor-pointer select-none touch-none"

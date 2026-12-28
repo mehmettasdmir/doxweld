@@ -69,7 +69,7 @@ def convert_with_libreoffice(input_path: Path, output_dir: Path, category_label:
         creationflags=SUBPROCESS_FLAGS,
     )
     output_path = output_dir / f"{input_path.stem}.pdf"
-    if completed.returncode != 0 or not output_path.exists():
+    if completed.returncode != 0 or not output_path.is_file() or output_path.stat().st_size == 0:
         detail = (completed.stderr or completed.stdout or f"{category_label} dönüştürme başarısız.").strip()
         raise RuntimeError(detail)
     return output_path

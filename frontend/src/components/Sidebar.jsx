@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { useI18n } from '../i18n/I18nContext'
 import BrandMark from './BrandMark'
@@ -22,7 +23,7 @@ function StatusRow({ label, ready, detail }) {
   )
 }
 
-export default function Sidebar({
+function Sidebar({
   categories,
   tools,
   activeCategory,
@@ -45,6 +46,13 @@ export default function Sidebar({
   const engineDetail = health ? t('sidebar.active') : error ? t('sidebar.error') : t('sidebar.starting')
   const loDetail = lo?.available ? getShortVersion(lo.version, t('sidebar.ready')) : t('sidebar.missing')
   const gsDetail = gs?.available ? getShortVersion(gs.version, t('sidebar.ready')) : t('sidebar.missing')
+  const categoryCounts = useMemo(() => {
+    const map = new Map()
+    for (const tool of tools) {
+      map.set(tool.categoryId, (map.get(tool.categoryId) || 0) + 1)
+    }
+    return map
+  }, [tools])
 
   return (
     <aside className="flex w-full shrink-0 flex-col border-b border-[var(--border)] bg-[var(--bg-panel)] lg:h-screen lg:w-[216px] lg:border-r lg:border-b-0">
@@ -87,7 +95,7 @@ export default function Sidebar({
           <div className="my-2 hidden border-t border-[var(--border)] lg:block" />
 
           {categories.map((cat) => {
-            const count = tools.filter((tool) => tool.categoryId === cat.id).length
+            const count = categoryCounts.get(cat.id) || 0
             const active = activeCategory === cat.id
             return (
               <button
@@ -187,10 +195,12 @@ export default function Sidebar({
             {updateAvailable ? t('sidebar.updateReady') : t('sidebar.checkUpdates')}
           </span>
           <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
-            v{health?.version || '1.0.2'}
+            v{health?.version || '1.0.3'}
           </span>
         </button>
       </div>
     </aside>
   )
 }
+
+export default memo(Sidebar)

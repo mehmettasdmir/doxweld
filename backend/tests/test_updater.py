@@ -100,7 +100,7 @@ def test_updater_check_newer_and_current():
 
     with (
         patch("backend.services.updater.get_update_repo", return_value="acme/doxweld"),
-        patch("backend.services.updater.urllib.request.urlopen", return_value=_FakeResponse(raw)),
+        patch("backend.services.updater._urlopen_strict", return_value=_FakeResponse(raw)),
     ):
         res = client.get("/api/updater/check")
     assert res.status_code == 200
@@ -116,7 +116,7 @@ def test_updater_check_newer_and_current():
     with (
         patch("backend.services.updater.get_update_repo", return_value="acme/doxweld"),
         patch(
-            "backend.services.updater.urllib.request.urlopen",
+            "backend.services.updater._urlopen_strict",
             return_value=_FakeResponse(json.dumps(same_payload).encode("utf-8")),
         ),
     ):
@@ -130,10 +130,18 @@ def test_updater_download_verify_and_install(tmp_path: Path):
     installer_bytes = b"MZfake-installer-binary-content"
     expected_hash = hashlib.sha256(installer_bytes).hexdigest()
     sums_bytes = f"{expected_hash}  Doxweld-Setup-1.2.0.exe\n".encode("utf-8")
-    installer_url = "https://github.com/acme/doxweld/releases/download/v1.2.0/Doxweld-Setup-1.2.0.exe"
-    checksums_url = "https://github.com/acme/doxweld/releases/download/v1.2.0/SHA256SUMS.txt"
+    release_info = {
+        "configured": True,
+        "repo": "acme/doxweld",
+        "current_version": APP_VERSION,
+        "latest_version": "1.2.0",
+        "update_available": True,
+        "installer_name": "Doxweld-Setup-1.2.0.exe",
+        "installer_url": "https://github.com/acme/doxweld/releases/download/v1.2.0/Doxweld-Setup-1.2.0.exe",
+        "checksums_url": "https://github.com/acme/doxweld/releases/download/v1.2.0/SHA256SUMS.txt",
+    }
 
-    def fake_urlopen(req, timeout=15.0):
+    def fake_urlopen(req, timeout=15.0, allowed_hosts=None, allowed_repo=None):
         url = req.full_url if hasattr(req, "full_url") else str(req)
         if url.endswith("SHA256SUMS.txt"):
             return _FakeResponse(sums_bytes)
@@ -141,17 +149,10 @@ def test_updater_download_verify_and_install(tmp_path: Path):
 
     with (
         patch.object(updater, "UPDATES_DIR", tmp_path),
-        patch("backend.services.updater.urllib.request.urlopen", side_effect=fake_urlopen),
+        patch("backend.services.updater.check_for_updates", return_value=release_info),
+        patch("backend.services.updater._urlopen_strict", side_effect=fake_urlopen),
     ):
-        start_res = client.post(
-            "/api/updater/download",
-            json={
-                "installer_url": installer_url,
-                "installer_name": "Doxweld-Setup-1.2.0.exe",
-                "checksums_url": checksums_url,
-                "version": "1.2.0",
-            },
-        )
+        start_res = client.post("/api/updater/download")
         assert start_res.status_code == 200
         for _ in range(40):
             status = client.get("/api/updater/status").json()
@@ -184,8 +185,18 @@ def test_updater_download_sha256_mismatch_deletes_file(tmp_path: Path):
     installer_bytes = b"MZtampered-content"
     wrong_hash = "0" * 64
     sums_bytes = f"{wrong_hash}  Doxweld-Setup-1.2.0.exe\n".encode("utf-8")
+    release_info = {
+        "configured": True,
+        "repo": "acme/doxweld",
+        "current_version": APP_VERSION,
+        "latest_version": "1.2.0",
+        "update_available": True,
+        "installer_name": "Doxweld-Setup-1.2.0.exe",
+        "installer_url": "https://github.com/acme/doxweld/releases/download/v1.2.0/Doxweld-Setup-1.2.0.exe",
+        "checksums_url": "https://github.com/acme/doxweld/releases/download/v1.2.0/SHA256SUMS.txt",
+    }
 
-    def fake_urlopen(req, timeout=15.0):
+    def fake_urlopen(req, timeout=15.0, allowed_hosts=None, allowed_repo=None):
         url = req.full_url if hasattr(req, "full_url") else str(req)
         if url.endswith("SHA256SUMS.txt"):
             return _FakeResponse(sums_bytes)
@@ -193,17 +204,10 @@ def test_updater_download_sha256_mismatch_deletes_file(tmp_path: Path):
 
     with (
         patch.object(updater, "UPDATES_DIR", tmp_path),
-        patch("backend.services.updater.urllib.request.urlopen", side_effect=fake_urlopen),
+        patch("backend.services.updater.check_for_updates", return_value=release_info),
+        patch("backend.services.updater._urlopen_strict", side_effect=fake_urlopen),
     ):
-        res = client.post(
-            "/api/updater/download",
-            json={
-                "installer_url": "https://github.com/acme/doxweld/releases/download/v1.2.0/Doxweld-Setup-1.2.0.exe",
-                "installer_name": "Doxweld-Setup-1.2.0.exe",
-                "checksums_url": "https://github.com/acme/doxweld/releases/download/v1.2.0/SHA256SUMS.txt",
-                "version": "1.2.0",
-            },
-        )
+        res = client.post("/api/updater/download")
         assert res.status_code == 200
         for _ in range(40):
             status = client.get("/api/updater/status").json()

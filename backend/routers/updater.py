@@ -2,23 +2,15 @@ import os
 import sys
 import urllib.error
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
 from backend.core.config import APP_VERSION, get_update_repo
 from backend.services.updater import (
     check_for_updates,
     get_update_status,
     launch_downloaded_installer,
-    start_update_download,
+    start_update_download_latest,
 )
 
 router = APIRouter(prefix="/api/updater", tags=["updater"])
-
-
-class UpdateDownloadRequest(BaseModel):
-    installer_url: str
-    installer_name: str
-    checksums_url: str
-    version: str = ""
 
 
 def _exit_after_installer() -> None:
@@ -51,16 +43,15 @@ def updater_check() -> dict:
 
 
 @router.post("/download")
-def updater_download(payload: UpdateDownloadRequest) -> dict:
+def updater_download() -> dict:
     try:
-        return start_update_download(
-            installer_url=payload.installer_url,
-            installer_name=payload.installer_name,
-            checksums_url=payload.checksums_url,
-            version=payload.version,
-        )
+        return start_update_download_latest()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except urllib.error.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"GitHub API hatası (HTTP {exc.code}).") from exc
+    except urllib.error.URLError as exc:
+        raise HTTPException(status_code=503, detail="Güncelleme sunucusuna ulaşılamadı.") from exc
 
 
 @router.get("/status")
@@ -71,7 +62,9 @@ def updater_status() -> dict:
 @router.post("/install")
 def updater_install() -> dict:
     try:
-        return launch_downloaded_installer(shutdown_callback=_exit_after_installer)
+        result = launch_downloaded_installer(shutdown_callback=_exit_after_installer)
+        result["will_exit"] = bool(getattr(sys, "frozen", False))
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:

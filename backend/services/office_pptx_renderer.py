@@ -8,8 +8,10 @@ from pptx import Presentation
 from pptx.enum.dml import MSO_COLOR_TYPE, MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from pptx.enum.text import PP_ALIGN
+from backend.core.file_utils import validate_zip_limits
 
 _EMU_PER_PT = 12700.0
+_MAX_GROUP_DEPTH = 20
 _HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
 _ALIGN_MAP = {
     PP_ALIGN.CENTER: "center",
@@ -201,11 +203,14 @@ def _render_shape(
     page_h: float,
     font_css: str,
     archive: fitz.Archive | None,
+    depth: int = 0,
 ) -> None:
+    if depth > _MAX_GROUP_DEPTH:
+        return
     if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
         child_tf = _group_child_transform(shape, transform)
         for child in shape.shapes:
-            _render_shape(page, child, child_tf, page_w, page_h, font_css, archive)
+            _render_shape(page, child, child_tf, page_w, page_h, font_css, archive, depth=depth + 1)
         return
 
     rect = _map_rect(shape, transform, page_w, page_h)
@@ -251,6 +256,7 @@ def _render_shape(
 
 
 def pptx_to_pdf(input_path: Path, output_path: Path, font_css_fn) -> Path:
+    validate_zip_limits(input_path)
     try:
         prs = Presentation(str(input_path))
     except Exception as exc:

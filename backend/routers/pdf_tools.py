@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from backend.core.exceptions import ExternalToolMissingError
 from backend.core.file_utils import (
     build_file_response,
@@ -31,7 +32,7 @@ async def compress_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Sıkıştır")
         output_path = job_dir / f"{input_path.stem}_sikistirilmis.pdf"
-        _, notice = compress_pdf(input_path, output_path, level=level)
+        _, notice = await run_in_threadpool(compress_pdf, input_path, output_path, level)
         headers = {"X-Doxweld-Notice": notice} if notice else None
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir, headers=headers)
     except HTTPException:
@@ -55,7 +56,7 @@ async def delete_pages_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Sayfa Sil")
         output_path = job_dir / f"{input_path.stem}_duzenlenmis.pdf"
-        delete_pages(input_path, output_path, pages_spec=pages)
+        await run_in_threadpool(delete_pages, input_path, output_path, pages)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -79,7 +80,7 @@ async def rotate_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Döndür")
         output_path = job_dir / f"{input_path.stem}_dondurulmus.pdf"
-        rotate_pdf(input_path, output_path, angle=angle, pages_spec=pages)
+        await run_in_threadpool(rotate_pdf, input_path, output_path, angle, pages)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -103,7 +104,7 @@ async def flatten_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Düzleştir")
         output_path = job_dir / f"{input_path.stem}_duzlestirilmis.pdf"
-        flatten_pdf(input_path, output_path, mode=mode, dpi=dpi)
+        await run_in_threadpool(flatten_pdf, input_path, output_path, mode, dpi)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -123,7 +124,7 @@ async def repair_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Onar")
         output_path = job_dir / f"{input_path.stem}_onarilmis.pdf"
-        _, notice = repair_pdf(input_path, output_path)
+        _, notice = await run_in_threadpool(repair_pdf, input_path, output_path)
         headers = {"X-Doxweld-Notice": notice} if notice else None
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir, headers=headers)
     except HTTPException:
@@ -148,7 +149,7 @@ async def print_ready_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "Yazdırmaya Hazır PDF")
         output_path = job_dir / f"{input_path.stem}_baskiya_hazir.pdf"
-        _, notice = print_ready_pdf(input_path, output_path, dpi=dpi, color_space=color_space)
+        _, notice = await run_in_threadpool(print_ready_pdf, input_path, output_path, dpi, color_space)
         headers = {"X-Doxweld-Notice": notice} if notice else None
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir, headers=headers)
     except HTTPException:
@@ -168,7 +169,7 @@ async def inspect_endpoint(file: UploadFile = File(...)):
     try:
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF İncele")
-        info = inspect_pdf(input_path)
+        info = await run_in_threadpool(inspect_pdf, input_path)
         return info
     except HTTPException:
         raise
@@ -190,10 +191,11 @@ async def convert_general_endpoint(
         input_path = await save_upload(file, job_dir)
         out_dir = job_dir / "out"
         out_dir.mkdir(exist_ok=True)
-        out_path, name, media_type, notice = convert_general(
+        out_path, name, media_type, notice = await run_in_threadpool(
+            convert_general,
             input_path,
             out_dir,
-            target_format=target_format,
+            target_format,
         )
         headers = {"X-Doxweld-Notice": notice} if notice else None
         return build_file_response(out_path, name, media_type, job_dir, headers=headers)

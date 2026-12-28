@@ -1,6 +1,7 @@
 import argparse
 import ctypes
 import json
+import os
 import socket
 import sys
 import threading
@@ -11,7 +12,7 @@ import webbrowser
 from pathlib import Path
 import uvicorn
 from backend.core.config import TEMP_DIR, get_resource_root
-from backend.main import app
+from backend.core.file_utils import prune_stale_temp_dirs
 from backend.routers.desktop import register_launch_files, register_save_target
 
 _LOCAL_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -85,7 +86,7 @@ def wait_for_server(url: str, timeout: float = 15.0) -> bool:
                 if response.status == 200:
                     return True
         except Exception:
-            time.sleep(0.15)
+            time.sleep(0.04)
     return False
 
 
@@ -202,8 +203,9 @@ def main() -> int:
                 stream.reconfigure(encoding="utf-8", errors="replace")
             except Exception:
                 pass
+    threading.Thread(target=prune_stale_temp_dirs, daemon=True).start()
     parser = argparse.ArgumentParser(description="Doxweld Masaüstü Başlatıcısı")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--port", type=int, default=0)
     parser.add_argument("--browser", action="store_true")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--check-gui", action="store_true")
@@ -223,6 +225,9 @@ def main() -> int:
             show_error_dialog("Doxweld", f"Yerel sunucu başlatılamadı: {exc}")
         return 1
 
+    from backend.main import app
+
+    os.environ["DOXWELD_ALLOWED_PORT"] = str(port)
     url = f"http://127.0.0.1:{port}"
     config = uvicorn.Config(
         app,

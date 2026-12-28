@@ -3,16 +3,12 @@ import math
 import re
 import subprocess
 from pathlib import Path
-import ezdxf
-import numpy as np
-import pydicom
 import pymupdf as fitz
 from bs4 import BeautifulSoup
-from ebooklib import ITEM_DOCUMENT, epub
 from PIL import Image, ImageOps
 from backend.core.exceptions import ExternalToolMissingError
 from backend.core.external_tools import SUBPROCESS_FLAGS, find_ghostscript
-from backend.core.file_utils import get_unicode_font_path
+from backend.core.file_utils import MAX_PIXMAP_PIXELS, get_unicode_font_path, validate_zip_limits
 
 CATEGORY = "other_to_pdf"
 
@@ -46,12 +42,20 @@ _SAFE_DATA_IMAGE_RE = re.compile(
     re.IGNORECASE,
 )
 _SAFE_FRAGMENT_RE = re.compile(r"^#[A-Za-z0-9_.:-]+$")
-_DANGEROUS_HREF_RE = re.compile(
-    r"^(javascript:|vbscript:|file:|data:|\\\\|[A-Za-z]:[\\/])",
-    re.IGNORECASE,
-)
-_CSS_IMPORT_RE = re.compile(r"@import\s+[^;]*;?", re.IGNORECASE)
+_SAFE_HREF_SCHEME_RE = re.compile(r"^(https?|mailto):", re.IGNORECASE)
+_CSS_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+_CSS_IMPORT_RE = re.compile(r"@import\s+(?:\"[^\"]*\"|'[^']*'|[^;])*;?", re.IGNORECASE)
 _CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.IGNORECASE | re.DOTALL)
+_SVG_URL_ATTRS = (
+    "fill",
+    "stroke",
+    "clip-path",
+    "mask",
+    "filter",
+    "marker-start",
+    "marker-mid",
+    "marker-end",
+)
 _URL_ATTRS = (
     "src",
     "srcset",
@@ -83,8 +87,28 @@ def _is_safe_resource_url(raw_value: str) -> bool:
     return False
 
 
+_CSS_HEX_ESCAPE_RE = re.compile(r"\\([0-9a-fA-F]{1,6})\s?")
+_CSS_LINE_CONT_RE = re.compile(r"\\\r?\n")
+_CSS_IMAGE_SET_RE = re.compile(r"(?:-webkit-)?image-set\([^)]*\)", re.IGNORECASE)
+
+
+def _decode_css_escape(match: re.Match) -> str:
+    try:
+        code = int(match.group(1), 16)
+        if 0 < code <= 0x10FFFF:
+            return chr(code)
+    except ValueError:
+        pass
+    return ""
+
+
 def _sanitize_css_urls(css_text: str) -> str:
-    cleaned = _CSS_IMPORT_RE.sub("", css_text or "")
+    stripped_comments = _CSS_COMMENT_RE.sub("", css_text or "")
+    joined = _CSS_LINE_CONT_RE.sub("", stripped_comments)
+    decoded = _CSS_HEX_ESCAPE_RE.sub(_decode_css_escape, joined)
+    decoded = re.sub(r"\\(.)", r"\1", decoded)
+    cleaned = _CSS_IMPORT_RE.sub("", decoded)
+    cleaned = _CSS_IMAGE_SET_RE.sub("none", cleaned)
 
     def replace_url(match: re.Match) -> str:
         inner = (match.group(2) or "").strip()
@@ -92,7 +116,21 @@ def _sanitize_css_urls(css_text: str) -> str:
             return match.group(0)
         return "none"
 
-    return _CSS_URL_RE.sub(replace_url, cleaned)
+    sanitized = _CSS_URL_RE.sub(replace_url, cleaned)
+    if re.search(r"@import", sanitized, re.IGNORECASE):
+        sanitized = re.sub(r"@import[^;\n}]*;?", "", sanitized, flags=re.IGNORECASE)
+    return sanitized
+
+
+def _is_safe_anchor_href(raw_value: str) -> bool:
+    compact = _collapse_control_ws(raw_value)
+    if not compact:
+        return False
+    if compact.startswith("//"):
+        return False
+    if _SAFE_FRAGMENT_RE.match(compact):
+        return True
+    return bool(_SAFE_HREF_SCHEME_RE.match(compact))
 
 
 def _sanitize_offline_html(raw: str) -> str:
@@ -110,6 +148,12 @@ def _sanitize_offline_html(raw: str) -> str:
             if lower_attr.startswith("on"):
                 del tag[attr]
                 continue
+            if lower_attr in _SVG_URL_ATTRS:
+                val = tag.get(attr)
+                text_val = " ".join(val) if isinstance(val, list) else str(val or "")
+                if "url(" in text_val.lower():
+                    tag[attr] = _sanitize_css_urls(text_val)
+                continue
             if lower_attr not in _URL_ATTRS:
                 continue
             val = tag.get(attr)
@@ -117,8 +161,7 @@ def _sanitize_offline_html(raw: str) -> str:
                 continue
             text_val = " ".join(val) if isinstance(val, list) else str(val)
             if is_anchor and lower_attr in ("href", "xlink:href"):
-                compact = _collapse_control_ws(text_val)
-                if _DANGEROUS_HREF_RE.match(compact):
+                if not _is_safe_anchor_href(text_val):
                     del tag[attr]
                 continue
             if lower_attr == "srcset":
@@ -162,11 +205,13 @@ def html_to_pdf(html_content: str, output_path: Path) -> Path:
         mediabox = fitz.paper_rect("a4")
         where = mediabox + (36, 36, -36, -36)
         more = True
-        while more:
+        pages = 0
+        while more and pages < 2000:
             dev = writer.begin_page(mediabox)
             more, _ = story.place(where)
             story.draw(dev)
             writer.end_page()
+            pages += 1
     finally:
         writer.close()
     return output_path
@@ -183,21 +228,26 @@ def images_to_pdf(
     doc = fitz.open()
     try:
         for img_path in image_paths:
-            with Image.open(img_path) as raw_img:
-                img = ImageOps.exif_transpose(raw_img)
-                if img.mode in ("RGBA", "LA", "P"):
-                    bg = Image.new("RGB", img.size, (255, 255, 255))
-                    rgba = img.convert("RGBA")
-                    bg.paste(rgba, mask=rgba.split()[-1])
-                    rgb = bg
-                elif img.mode != "RGB":
-                    rgb = img.convert("RGB")
-                else:
-                    rgb = img
-                buf = io.BytesIO()
-                rgb.save(buf, format="JPEG", quality=92)
-                img_bytes = buf.getvalue()
-                w, h = rgb.size
+            try:
+                with Image.open(img_path) as raw_img:
+                    if raw_img.width * raw_img.height > MAX_PIXMAP_PIXELS:
+                        raise ValueError("Görsel çözünürlüğü güvenlik sınırını aşıyor.")
+                    img = ImageOps.exif_transpose(raw_img)
+                    if img.mode in ("RGBA", "LA", "P"):
+                        bg = Image.new("RGB", img.size, (255, 255, 255))
+                        rgba = img.convert("RGBA")
+                        bg.paste(rgba, mask=rgba.split()[-1])
+                        rgb = bg
+                    elif img.mode != "RGB":
+                        rgb = img.convert("RGB")
+                    else:
+                        rgb = img
+                    buf = io.BytesIO()
+                    rgb.save(buf, format="JPEG", quality=92)
+                    img_bytes = buf.getvalue()
+                    w, h = rgb.size
+            except Image.DecompressionBombError as exc:
+                raise ValueError("Görsel boyutu güvenlik sınırını aşıyor.") from exc
 
             if normalized_size == "a4":
                 page = doc.new_page(width=A4_RECT.width, height=A4_RECT.height)
@@ -264,11 +314,12 @@ def _collect_dxf_primitives(msp) -> tuple[list[dict], list[tuple[float, float]]]
             a1 = float(entity.dxf.end_angle)
             if a1 < a0:
                 a1 += 360.0
-            steps = max(12, int((a1 - a0) / 5.0))
+            span = min(max(a1 - a0, 0.0), 360.0)
+            steps = max(12, min(720, int(span / 5.0)))
             pts = [
                 (
-                    cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / steps)),
-                    cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / steps)),
+                    cx + r * math.cos(math.radians(a0 + span * i / steps)),
+                    cy + r * math.sin(math.radians(a0 + span * i / steps)),
                 )
                 for i in range(steps + 1)
             ]
@@ -294,6 +345,8 @@ def _collect_dxf_primitives(msp) -> tuple[list[dict], list[tuple[float, float]]]
 
 
 def _convert_dxf_to_pdf(input_path: Path, output_path: Path) -> Path:
+    import ezdxf
+
     dxf_doc = ezdxf.readfile(str(input_path))
     msp = dxf_doc.modelspace()
     primitives, points = _collect_dxf_primitives(msp)
@@ -373,6 +426,9 @@ def autocad_to_pdf(input_path: Path, output_path: Path) -> Path:
 
 
 def ebook_to_pdf(input_path: Path, output_path: Path) -> Path:
+    from ebooklib import ITEM_DOCUMENT, epub
+
+    validate_zip_limits(input_path)
     book = epub.read_epub(str(input_path))
     chapters: list[str] = []
     for item_id, _ in book.spine:
@@ -402,37 +458,55 @@ def ebook_to_pdf(input_path: Path, output_path: Path) -> Path:
 
 
 def dicom_to_pdf(input_path: Path, output_path: Path) -> Path:
+    import numpy as np
+    import pydicom
+
     try:
         dataset = pydicom.dcmread(str(input_path))
         if not hasattr(dataset, "PixelData"):
             raise ValueError("DICOM dosyasında görüntü verisi (PixelData) bulunamadı.")
+        rows = int(getattr(dataset, "Rows", 0) or 0)
+        cols = int(getattr(dataset, "Columns", 0) or 0)
+        frames = int(getattr(dataset, "NumberOfFrames", 1) or 1)
+        samples = int(getattr(dataset, "SamplesPerPixel", 1) or 1)
+        if rows > 0 and cols > 0 and (rows * cols * max(frames, 1) * max(samples, 1)) > MAX_PIXMAP_PIXELS:
+            raise ValueError("DICOM görüntü çözünürlüğü güvenlik sınırını aşıyor.")
         pixels = dataset.pixel_array.astype(np.float32)
     except ValueError:
         raise
     except Exception as exc:
         raise ValueError(f"DICOM görüntüsü okunamadı veya desteklenmeyen sıkıştırma kullanıyor: {exc}") from exc
 
-    if pixels.ndim == 3 and pixels.shape[-1] in (3, 4):
-        p_min = float(np.min(pixels))
-        p_max = float(np.max(pixels))
-        if p_max > 255.0 or p_min < 0.0:
-            if p_max > p_min:
-                normalized = ((pixels - p_min) / (p_max - p_min) * 255.0).astype(np.uint8)
-            else:
-                normalized = np.zeros_like(pixels, dtype=np.uint8)
-        else:
-            normalized = pixels.astype(np.uint8)
-        pil_img = Image.fromarray(normalized).convert("RGB")
-    else:
-        if pixels.ndim == 3:
+    try:
+        if pixels.ndim == 4:
             pixels = pixels[0]
-        p_min = float(np.min(pixels))
-        p_max = float(np.max(pixels))
-        if p_max > p_min:
-            scaled = ((pixels - p_min) / (p_max - p_min) * 255.0).astype(np.uint8)
+        if pixels.ndim == 3 and pixels.shape[-1] in (3, 4):
+            p_min = float(np.min(pixels))
+            p_max = float(np.max(pixels))
+            if p_max > 255.0 or p_min < 0.0:
+                if p_max > p_min:
+                    normalized = ((pixels - p_min) / (p_max - p_min) * 255.0).astype(np.uint8)
+                else:
+                    normalized = np.zeros_like(pixels, dtype=np.uint8)
+            else:
+                normalized = pixels.astype(np.uint8)
+            pil_img = Image.fromarray(normalized).convert("RGB")
         else:
-            scaled = np.zeros_like(pixels, dtype=np.uint8)
-        pil_img = Image.fromarray(scaled, mode="L").convert("RGB")
+            if pixels.ndim == 3:
+                pixels = pixels[0]
+            if pixels.ndim != 2:
+                raise ValueError("Desteklenmeyen DICOM piksel dizisi boyutu.")
+            p_min = float(np.min(pixels))
+            p_max = float(np.max(pixels))
+            if p_max > p_min:
+                scaled = ((pixels - p_min) / (p_max - p_min) * 255.0).astype(np.uint8)
+            else:
+                scaled = np.zeros_like(pixels, dtype=np.uint8)
+            pil_img = Image.fromarray(scaled, mode="L").convert("RGB")
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(f"DICOM görüntüsü PDF için dönüştürülemedi: {exc}") from exc
 
     img_buf = io.BytesIO()
     pil_img.save(img_buf, format="PNG")
@@ -495,7 +569,7 @@ def eps_to_pdf(input_path: Path, output_path: Path) -> Path:
         check=False,
         creationflags=SUBPROCESS_FLAGS,
     )
-    if completed.returncode != 0 or not output_path.exists():
+    if completed.returncode != 0 or not output_path.is_file() or output_path.stat().st_size == 0:
         detail = (completed.stderr or completed.stdout or "EPS dönüştürme başarısız.").strip()
         raise RuntimeError(detail)
     return output_path

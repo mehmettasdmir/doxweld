@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from backend.core.exceptions import ExternalToolMissingError
 from backend.core.file_utils import (
     build_file_response,
@@ -20,7 +21,7 @@ async def _handle_office_conversion(upload: UploadFile, format_key: str):
         ensure_extension(input_path, spec["extensions"], spec["label"])
         out_dir = job_dir / "out"
         out_dir.mkdir(exist_ok=True)
-        output_path, notice = convert_office_to_pdf(input_path, out_dir, spec["label"])
+        output_path, notice = await run_in_threadpool(convert_office_to_pdf, input_path, out_dir, spec["label"])
         headers = {"X-Doxweld-Notice": notice} if notice else None
         return build_file_response(
             output_path,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { checkForUpdates, fetchHealth, fetchLaunchFiles } from './api/client'
 import CommandBar from './components/CommandBar'
 import ExternalToolBanner from './components/ExternalToolBanner'
@@ -7,10 +7,11 @@ import QuickDropBar from './components/QuickDropBar'
 import Sidebar from './components/Sidebar'
 import StudioBottomDeck from './components/StudioBottomDeck'
 import ToolGrid from './components/ToolGrid'
-import ToolModal from './components/ToolModal'
-import UpdateModal from './components/UpdateModal'
 import { CATEGORIES, TOOLS } from './data/toolsCatalog'
 import { useI18n } from './i18n/I18nContext'
+
+const ToolModal = lazy(() => import('./components/ToolModal'))
+const UpdateModal = lazy(() => import('./components/UpdateModal'))
 
 const RECENT_STORAGE_KEY = 'doxweld_recent_jobs'
 const AUTO_CHECK_UPDATES_KEY = 'doxweld_auto_check_updates'
@@ -276,10 +277,10 @@ export default function App() {
 
   const matchingTools = useMemo(() => {
     if (!quickDropFile) return []
-    const matchedIds = new Set(getMatchingTools(quickDropFile).map((item) => item.id))
-    return getMatchingTools(quickDropFile)
+    const matched = getMatchingTools(quickDropFile)
+    return matched
       .map((item) => localizedTools.find((lt) => lt.id === item.id))
-      .filter((item) => item && matchedIds.has(item.id))
+      .filter(Boolean)
   }, [quickDropFile, localizedTools])
 
   const baseTools = quickDropFile ? matchingTools : localizedTools
@@ -311,30 +312,59 @@ export default function App() {
       ? activeCategoryObj.shortTitle || activeCategoryObj.title
       : t('commandBar.allToolsTitle')
 
-  function handleSelectTool(tool) {
-    if (quickDropFile && highlightedIds?.has(tool.id)) {
-      setModalInitialFiles([quickDropFile])
-    } else {
-      setModalInitialFiles([])
-    }
-    setSelectedToolId(tool.id)
-  }
+  const handleSelectTool = useCallback(
+    (tool) => {
+      if (quickDropFile && highlightedIds?.has(tool.id)) {
+        setModalInitialFiles([quickDropFile])
+      } else {
+        setModalInitialFiles([])
+      }
+      setSelectedToolId(tool.id)
+    },
+    [quickDropFile, highlightedIds],
+  )
 
-  function handleSwitchTool(toolId, filesToCarry = []) {
-    if (localizedTools.some((tool) => tool.id === toolId)) {
-      setModalInitialFiles(filesToCarry)
-      setSelectedToolId(toolId)
-    }
-  }
+  const handleSelectCategory = useCallback((id) => {
+    setActiveCategory(id)
+  }, [])
 
-  function handleSelectToolById(toolId) {
-    const found = localizedTools.find((tool) => tool.id === toolId)
-    if (found) {
-      handleSelectTool(found)
-    }
-  }
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+  }, [])
 
-  function handleJobComplete(entry) {
+  const handleOpenUpdates = useCallback(() => {
+    setUpdateModalOpen(true)
+  }, [])
+
+  const handleRefreshHealth = useCallback(() => {
+    loadHealth(true)
+  }, [])
+
+  const handleClearQuickDrop = useCallback(() => {
+    setQuickDropFile(null)
+  }, [])
+
+  const handleSwitchTool = useCallback(
+    (toolId, filesToCarry = []) => {
+      if (localizedTools.some((tool) => tool.id === toolId)) {
+        setModalInitialFiles(filesToCarry)
+        setSelectedToolId(toolId)
+      }
+    },
+    [localizedTools],
+  )
+
+  const handleSelectToolById = useCallback(
+    (toolId) => {
+      const found = localizedTools.find((tool) => tool.id === toolId)
+      if (found) {
+        handleSelectTool(found)
+      }
+    },
+    [localizedTools, handleSelectTool],
+  )
+
+  const handleJobComplete = useCallback((entry) => {
     setRecentJobs((prev) => {
       const next = [entry, ...prev].slice(0, 5)
       try {
@@ -343,15 +373,15 @@ export default function App() {
       }
       return next
     })
-  }
+  }, [])
 
-  function handleClearRecent() {
+  const handleClearRecent = useCallback(() => {
     setRecentJobs([])
     try {
       localStorage.removeItem(RECENT_STORAGE_KEY)
     } catch {
     }
-  }
+  }, [])
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] lg:h-screen lg:flex-row lg:overflow-hidden">
@@ -359,15 +389,15 @@ export default function App() {
         categories={localizedCategories}
         tools={baseTools}
         activeCategory={activeCategory}
-        onSelectCategory={(id) => setActiveCategory(id)}
+        onSelectCategory={handleSelectCategory}
         health={health}
         error={error}
         loading={loading}
-        onRefresh={() => loadHealth(true)}
-        onOpenUpdates={() => setUpdateModalOpen(true)}
+        onRefresh={handleRefreshHealth}
+        onOpenUpdates={handleOpenUpdates}
         updateAvailable={Boolean(updateInfo?.update_available)}
         theme={theme}
-        onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+        onToggleTheme={handleToggleTheme}
       />
 
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--bg-canvas)] lg:overflow-hidden">
@@ -397,7 +427,7 @@ export default function App() {
               quickDropFile={quickDropFile}
               compatibleCount={matchingTools.length}
               onQuickDropFiles={handleQuickDropFiles}
-              onClearQuickDrop={() => setQuickDropFile(null)}
+              onClearQuickDrop={handleClearQuickDrop}
             />
 
             <ToolGrid
@@ -422,30 +452,36 @@ export default function App() {
       <GlobalDropOverlay visible={globalDragging} />
 
       {selectedTool && (
-        <ToolModal
-          key={`${selectedTool.id}-${modalInitialFiles.length}-${modalInitialFiles[0]?.name || ''}`}
-          tool={selectedTool}
-          health={health}
-          initialFiles={modalInitialFiles}
-          onJobComplete={handleJobComplete}
-          onRefreshHealth={() => loadHealth(true)}
-          onSwitchTool={handleSwitchTool}
-          onClose={() => {
-            setSelectedToolId(null)
-            setModalInitialFiles([])
-          }}
-        />
+        <Suspense fallback={null}>
+          <ToolModal
+            key={`${selectedTool.id}-${modalInitialFiles.length}-${modalInitialFiles[0]?.name || ''}`}
+            tool={selectedTool}
+            health={health}
+            initialFiles={modalInitialFiles}
+            onJobComplete={handleJobComplete}
+            onRefreshHealth={handleRefreshHealth}
+            onSwitchTool={handleSwitchTool}
+            onClose={() => {
+              setSelectedToolId(null)
+              setModalInitialFiles([])
+            }}
+          />
+        </Suspense>
       )}
 
-      <UpdateModal
-        open={updateModalOpen}
-        onClose={() => setUpdateModalOpen(false)}
-        currentVersion={health?.version || '1.0.2'}
-        autoCheckEnabled={autoCheckUpdates}
-        onToggleAutoCheck={handleToggleAutoCheckUpdates}
-        initialInfo={updateInfo}
-        onUpdateInfo={setUpdateInfo}
-      />
+      {updateModalOpen && (
+        <Suspense fallback={null}>
+          <UpdateModal
+            open={updateModalOpen}
+            onClose={() => setUpdateModalOpen(false)}
+            currentVersion={health?.version || '1.0.3'}
+            autoCheckEnabled={autoCheckUpdates}
+            onToggleAutoCheck={handleToggleAutoCheckUpdates}
+            initialInfo={updateInfo}
+            onUpdateInfo={setUpdateInfo}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }

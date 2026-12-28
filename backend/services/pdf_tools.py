@@ -1,11 +1,17 @@
 import io
+import shutil
 import subprocess
 from pathlib import Path
 import pikepdf
 import pymupdf as fitz
 from PIL import Image
 from backend.core.external_tools import SUBPROCESS_FLAGS, find_ghostscript
-from backend.core.file_utils import ensure_not_encrypted, parse_page_spec
+from backend.core.file_utils import (
+    MAX_PDF_PROCESS_PAGES,
+    MAX_PIXMAP_PIXELS,
+    ensure_not_encrypted,
+    parse_page_spec,
+)
 
 CATEGORY = "pdf_tools"
 
@@ -39,18 +45,18 @@ def compress_pdf(
 ) -> tuple[Path, str | None]:
     if level not in COMPRESSION_PROFILES:
         raise ValueError("Geçersiz sıkıştırma seviyesi. 'low', 'medium' veya 'high' kullanın.")
-    with fitz.open(input_path) as check_doc:
-        ensure_not_encrypted(check_doc, "PDF Sıkıştır")
-
     profile = COMPRESSION_PROFILES[level]
     gs_path = find_ghostscript()
     input_size = input_path.stat().st_size
 
     if gs_path:
+        with fitz.open(input_path) as check_doc:
+            ensure_not_encrypted(check_doc, "PDF Sıkıştır")
         try:
             _run_ghostscript(
                 gs_path,
                 [
+                    "-dSAFER",
                     "-sDEVICE=pdfwrite",
                     "-dCompatibilityLevel=1.4",
                     f"-dPDFSETTINGS={profile['gs_preset']}",
@@ -68,7 +74,7 @@ def compress_pdf(
             )
             if output_path.exists() and output_path.stat().st_size > 0:
                 if output_path.stat().st_size >= input_size:
-                    output_path.write_bytes(input_path.read_bytes())
+                    shutil.copy2(input_path, output_path)
                     return output_path, "Dosya zaten optimize olduğu için orijinal boyut korundu."
                 return output_path, None
         except (OSError, subprocess.SubprocessError, RuntimeError, UnicodeDecodeError):
@@ -76,6 +82,7 @@ def compress_pdf(
 
     seen_xrefs: set[int] = set()
     with fitz.open(input_path) as doc:
+        ensure_not_encrypted(doc, "PDF Sıkıştır")
         for page in doc:
             for image_info in page.get_images(full=True):
                 xref = image_info[0]
@@ -105,7 +112,7 @@ def compress_pdf(
         doc.save(output_path, garbage=4, deflate=True, clean=True)
 
     if output_path.stat().st_size >= input_size:
-        output_path.write_bytes(input_path.read_bytes())
+        shutil.copy2(input_path, output_path)
         return output_path, "Dosya zaten optimize olduğu için orijinal boyut korundu."
 
     notice = (
@@ -152,9 +159,18 @@ def _rasterize_pdf(input_path: Path, output_path: Path, dpi: int, grayscale: boo
     colorspace = fitz.csGRAY if grayscale else fitz.csRGB
     with fitz.open(input_path) as source:
         ensure_not_encrypted(source, "PDF Düzleştir")
+        if len(source) > MAX_PDF_PROCESS_PAGES:
+            raise ValueError(f"En fazla {MAX_PDF_PROCESS_PAGES} sayfalık PDF işlenebilir.")
         with fitz.open() as rebuilt:
             for page in source:
-                pix = page.get_pixmap(dpi=safe_dpi, colorspace=colorspace, alpha=False)
+                scale = safe_dpi / 72.0
+                est_pixels = (page.rect.width * scale) * (page.rect.height * scale)
+                if est_pixels > MAX_PIXMAP_PIXELS:
+                    factor = (MAX_PIXMAP_PIXELS / est_pixels) ** 0.5
+                    page_dpi = max(36, int(safe_dpi * factor))
+                else:
+                    page_dpi = safe_dpi
+                pix = page.get_pixmap(dpi=page_dpi, colorspace=colorspace, alpha=False)
                 new_page = rebuilt.new_page(width=page.rect.width, height=page.rect.height)
                 new_page.insert_image(new_page.rect, stream=pix.tobytes("jpeg"))
             rebuilt.save(output_path, garbage=4, deflate=True)
@@ -171,14 +187,15 @@ def flatten_pdf(
         return _rasterize_pdf(input_path, output_path, dpi=dpi)
     if mode != "annotations":
         raise ValueError("Geçersiz düzleştirme modu. 'annotations' veya 'raster' kullanın.")
-    with fitz.open(input_path) as check_doc:
-        ensure_not_encrypted(check_doc, "PDF Düzleştir")
     try:
         with fitz.open(input_path) as doc:
+            ensure_not_encrypted(doc, "PDF Düzleştir")
             if hasattr(doc, "bake"):
                 doc.bake()
             doc.save(output_path, garbage=4, deflate=True, clean=True)
         return output_path
+    except ValueError:
+        raise
     except Exception:
         return _rasterize_pdf(input_path, output_path, dpi=dpi)
 
@@ -190,6 +207,7 @@ def repair_pdf(input_path: Path, output_path: Path) -> tuple[Path, str | None]:
             _run_ghostscript(
                 gs_path,
                 [
+                    "-dSAFER",
                     "-o",
                     str(output_path),
                     "-sDEVICE=pdfwrite",
@@ -234,16 +252,16 @@ def print_ready_pdf(
         raise ValueError("Geçersiz renk uzayı. 'rgb', 'cmyk' veya 'gray' kullanın.")
     safe_dpi = max(72, min(dpi, 600))
 
-    with fitz.open(input_path) as check_doc:
-        ensure_not_encrypted(check_doc, "Yazdırmaya Hazır PDF")
-
     gs_path = find_ghostscript()
     if gs_path:
+        with fitz.open(input_path) as check_doc:
+            ensure_not_encrypted(check_doc, "Yazdırmaya Hazır PDF")
         cs_map = {"rgb": "RGB", "cmyk": "CMYK", "gray": "Gray"}
         try:
             _run_ghostscript(
                 gs_path,
                 [
+                    "-dSAFER",
                     "-sDEVICE=pdfwrite",
                     "-dCompatibilityLevel=1.4",
                     "-dPDFSETTINGS=/prepress",
@@ -269,6 +287,7 @@ def print_ready_pdf(
         _rasterize_pdf(input_path, output_path, dpi=safe_dpi, grayscale=True)
     else:
         with fitz.open(input_path) as doc:
+            ensure_not_encrypted(doc, "Yazdırmaya Hazır PDF")
             if hasattr(doc, "bake"):
                 doc.bake()
             try:

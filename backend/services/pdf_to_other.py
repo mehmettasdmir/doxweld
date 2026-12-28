@@ -2,17 +2,13 @@ import io
 import re
 import subprocess
 from pathlib import Path
-import openpyxl
-import pdfplumber
 import pikepdf
 import pymupdf as fitz
-from docx import Document as WordDocument
-from docx.shared import Inches
 from PIL import Image
-from pptx import Presentation
-from pptx.util import Inches as PptInches
 from backend.core.external_tools import SUBPROCESS_FLAGS, find_ghostscript
 from backend.core.file_utils import (
+    MAX_PDF_PROCESS_PAGES,
+    MAX_PIXMAP_PIXELS,
     ensure_not_encrypted,
     strip_xml_control_chars,
     zip_files,
@@ -22,6 +18,9 @@ CATEGORY = "pdf_to_other"
 
 
 def _pdf_to_word_fallback(input_path: Path, output_path: Path) -> Path:
+    from docx import Document as WordDocument
+    from docx.shared import Inches
+
     word_doc = WordDocument()
     with fitz.open(input_path) as pdf_doc:
         ensure_not_encrypted(pdf_doc, "PDF'den Word'e")
@@ -50,7 +49,11 @@ def _pdf_to_word_fallback(input_path: Path, output_path: Path) -> Path:
 def pdf_to_word(input_path: Path, output_path: Path) -> tuple[Path, str | None]:
     try:
         from pdf2docx import Converter
-
+    except ImportError:
+        Converter = None
+    if Converter is not None:
+        with fitz.open(input_path) as check_doc:
+            ensure_not_encrypted(check_doc, "PDF'den Word'e")
         converter = Converter(str(input_path))
         try:
             converter.convert(str(output_path))
@@ -58,13 +61,14 @@ def pdf_to_word(input_path: Path, output_path: Path) -> tuple[Path, str | None]:
             converter.close()
         if output_path.exists() and output_path.stat().st_size > 0:
             return output_path, None
-    except ImportError:
-        pass
     _pdf_to_word_fallback(input_path, output_path)
     return output_path, "Metin ve görsel tabanlı PyMuPDF + python-docx dönüştürme motoru kullanıldı."
 
 
 def pdf_to_excel(input_path: Path, output_path: Path) -> Path:
+    import openpyxl
+    import pdfplumber
+
     workbook = openpyxl.Workbook()
     default_sheet = workbook.active
     sheet_created = False
@@ -111,6 +115,9 @@ def pdf_to_excel(input_path: Path, output_path: Path) -> Path:
 
 
 def pdf_to_powerpoint(input_path: Path, output_path: Path, dpi: int = 150) -> Path:
+    from pptx import Presentation
+    from pptx.util import Inches as PptInches
+
     safe_dpi = max(72, min(dpi, 300))
     prs = Presentation()
     blank_layout = prs.slide_layouts[6]
@@ -119,6 +126,8 @@ def pdf_to_powerpoint(input_path: Path, output_path: Path, dpi: int = 150) -> Pa
         ensure_not_encrypted(doc, "PDF'den PowerPoint'e")
         if len(doc) == 0:
             raise ValueError("PDF dosyası boş.")
+        if len(doc) > MAX_PDF_PROCESS_PAGES:
+            raise ValueError(f"En fazla {MAX_PDF_PROCESS_PAGES} sayfalık PDF işlenebilir.")
         first_rect = doc[0].rect
         width_in = max(first_rect.width / 72.0, 1.0)
         height_in = max(first_rect.height / 72.0, 1.0)
@@ -130,7 +139,10 @@ def pdf_to_powerpoint(input_path: Path, output_path: Path, dpi: int = 150) -> Pa
         prs.slide_height = PptInches(height_in)
 
         for page in doc:
-            pix = page.get_pixmap(dpi=safe_dpi, alpha=False)
+            scale_factor = safe_dpi / 72.0
+            est_pixels = (page.rect.width * scale_factor) * (page.rect.height * scale_factor)
+            page_dpi = max(36, int(safe_dpi * ((MAX_PIXMAP_PIXELS / est_pixels) ** 0.5))) if est_pixels > MAX_PIXMAP_PIXELS else safe_dpi
+            pix = page.get_pixmap(dpi=page_dpi, alpha=False)
             slide = prs.slides.add_slide(blank_layout)
             slide.shapes.add_picture(
                 io.BytesIO(pix.tobytes("png")),
@@ -168,8 +180,13 @@ def pdf_to_images(
         ensure_not_encrypted(doc, f"PDF'den {fmt.upper()}'ye")
         if len(doc) == 0:
             raise ValueError("PDF dosyası boş.")
+        if len(doc) > MAX_PDF_PROCESS_PAGES:
+            raise ValueError(f"En fazla {MAX_PDF_PROCESS_PAGES} sayfalık PDF işlenebilir.")
         for index, page in enumerate(doc, start=1):
-            pix = page.get_pixmap(dpi=safe_dpi, alpha=False)
+            scale_factor = safe_dpi / 72.0
+            est_pixels = (page.rect.width * scale_factor) * (page.rect.height * scale_factor)
+            page_dpi = max(36, int(safe_dpi * ((MAX_PIXMAP_PIXELS / est_pixels) ** 0.5))) if est_pixels > MAX_PIXMAP_PIXELS else safe_dpi
+            pix = page.get_pixmap(dpi=page_dpi, alpha=False)
             out_file = output_dir / f"{stem}_sayfa_{index}.{fmt}"
             if fmt == "jpg":
                 with Image.frombytes("RGB", [pix.width, pix.height], pix.samples) as img:
@@ -268,16 +285,16 @@ def pdf_to_pdfa(
         raise ValueError("Geçersiz PDF/A standardı. '1b', '2b' veya '3b' kullanın.")
     part_num, conf_letter = part_map[normalized]
 
-    with fitz.open(input_path) as check_doc:
-        ensure_not_encrypted(check_doc, "PDF'den PDF/A'ya")
-
     gs_path = find_ghostscript()
     gs_reverted_notice: str | None = None
     if gs_path:
+        with fitz.open(input_path) as check_doc:
+            ensure_not_encrypted(check_doc, "PDF'den PDF/A'ya")
         try:
             icc_path = _find_srgb_icc(gs_path)
             cmd = [
                 gs_path,
+                "-dSAFER",
                 f"-dPDFA={part_num}",
                 "-dBATCH",
                 "-dNOPAUSE",
@@ -317,12 +334,15 @@ def pdf_to_pdfa(
 
     source_for_meta = output_path if gs_reverted_notice and output_path.exists() else input_path
     temp_out = output_path.with_suffix(".pdfa.tmp")
-    with pikepdf.open(source_for_meta) as pdf:
-        with pdf.open_metadata(set_pikepdf_as_editor=False) as meta:
-            meta["pdfaid:part"] = part_num
-            meta["pdfaid:conformance"] = conf_letter
-            meta["dc:title"] = input_path.stem
-        pdf.save(temp_out, linearize=False, recompress_flate=True)
+    try:
+        with pikepdf.open(source_for_meta) as pdf:
+            with pdf.open_metadata(set_pikepdf_as_editor=False) as meta:
+                meta["pdfaid:part"] = part_num
+                meta["pdfaid:conformance"] = conf_letter
+                meta["dc:title"] = input_path.stem
+            pdf.save(temp_out, linearize=False, recompress_flate=True)
+    except pikepdf.PasswordError as exc:
+        raise ValueError("PDF'den PDF/A'ya şifreli PDF dosyalarında kullanılamaz. Önce 'PDF kilidini aç' aracını kullanın.") from exc
     temp_out.replace(output_path)
 
     return (

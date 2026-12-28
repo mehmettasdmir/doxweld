@@ -27,6 +27,7 @@ export default function VisualRedactCanvas({
   const [draft, setDraft] = useState(null)
   const containerRef = useRef(null)
   const startPointRef = useRef(null)
+  const draftRef = useRef(null)
 
   useEffect(() => {
     setPageNum(1)
@@ -75,7 +76,9 @@ export default function VisualRedactCanvas({
     const pt = getNormalizedPoint(event)
     if (!pt) return
     startPointRef.current = pt
-    setDraft({ x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y })
+    const initial = { x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y }
+    draftRef.current = initial
+    setDraft(initial)
     event.currentTarget.setPointerCapture?.(event.pointerId)
   }
 
@@ -84,18 +87,21 @@ export default function VisualRedactCanvas({
     const pt = getNormalizedPoint(event)
     if (!pt) return
     const start = startPointRef.current
-    setDraft({
+    const nextDraft = {
       x0: Math.min(start.x, pt.x),
       y0: Math.min(start.y, pt.y),
       x1: Math.max(start.x, pt.x),
       y1: Math.max(start.y, pt.y),
-    })
+    }
+    draftRef.current = nextDraft
+    setDraft(nextDraft)
   }
 
   function handlePointerUp() {
     if (!startPointRef.current) return
     startPointRef.current = null
-    const current = draft
+    const current = draftRef.current
+    draftRef.current = null
     setDraft(null)
     if (!current) return
     if (current.x1 - current.x0 < 0.01 || current.y1 - current.y0 < 0.01) return
@@ -190,6 +196,7 @@ export default function VisualRedactCanvas({
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
             className="relative max-w-full cursor-crosshair select-none touch-none"
           >
             <img

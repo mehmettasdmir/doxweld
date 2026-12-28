@@ -3,6 +3,7 @@ from pathlib import Path
 import pikepdf
 import pymupdf as fitz
 from backend.core.file_utils import (
+    MAX_PDF_PROCESS_PAGES,
     ensure_not_encrypted,
     parse_split_ranges,
     turkish_fold,
@@ -18,9 +19,16 @@ def merge_pdfs(input_paths: list[Path], output_path: Path) -> Path:
     merged = fitz.open()
     try:
         for path in input_paths:
-            with fitz.open(path) as source:
-                ensure_not_encrypted(source, f"PDF Birleştir ({path.name})")
-                merged.insert_pdf(source)
+            try:
+                with fitz.open(path) as source:
+                    ensure_not_encrypted(source, f"PDF Birleştir ({path.name})")
+                    merged.insert_pdf(source)
+            except ValueError:
+                raise
+            except Exception as exc:
+                raise ValueError(f"PDF dosyası okunamadı veya bozuk ({path.name}): {exc}") from exc
+        if len(merged) == 0:
+            raise ValueError("Birleştirilecek PDF dosyalarında sayfa bulunamadı.")
         merged.save(output_path, garbage=3, deflate=True)
     finally:
         merged.close()
@@ -42,6 +50,8 @@ def split_pdf(
         generated: list[Path] = []
 
         if mode == "every_page":
+            if total_pages > MAX_PDF_PROCESS_PAGES:
+                raise ValueError(f"Tek tek bölme en fazla {MAX_PDF_PROCESS_PAGES} sayfalık PDF destekler.")
             for index in range(total_pages):
                 part_path = output_dir / f"{stem}_sayfa_{index + 1}.pdf"
                 with fitz.open() as part_doc:
@@ -124,14 +134,27 @@ def unlock_pdf(input_path: Path, output_path: Path, password: str) -> Path:
 def _find_case_insensitive_rects(page: fitz.Page, keyword: str) -> list[fitz.Rect]:
     rects = page.search_for(keyword)
     found = list(rects)
-    target_folded = turkish_fold(keyword)
+    target_folded = turkish_fold(keyword).strip()
     if target_folded:
         words = page.get_text("words")
-        for word in words:
-            if target_folded in turkish_fold(str(word[4])):
-                candidate = fitz.Rect(word[0], word[1], word[2], word[3])
-                if not any(existing.intersects(candidate) for existing in found):
-                    found.append(candidate)
+        target_tokens = target_folded.split()
+        if len(target_tokens) == 1:
+            for word in words:
+                if target_folded in turkish_fold(str(word[4])):
+                    candidate = fitz.Rect(word[0], word[1], word[2], word[3])
+                    if not any(existing.intersects(candidate) for existing in found):
+                        found.append(candidate)
+        else:
+            count = len(target_tokens)
+            for idx in range(len(words) - count + 1):
+                window = words[idx : idx + count]
+                phrase = " ".join(turkish_fold(str(w[4])) for w in window)
+                if target_folded in phrase:
+                    rect = fitz.Rect(window[0][0], window[0][1], window[0][2], window[0][3])
+                    for w in window[1:]:
+                        rect |= fitz.Rect(w[0], w[1], w[2], w[3])
+                    if not any(existing.intersects(rect) for existing in found):
+                        found.append(rect)
     return found
 
 
@@ -146,8 +169,13 @@ def _resolve_area_rect(page: fitz.Page, area: dict) -> fitz.Rect | None:
     if max(abs(x0), abs(y0), abs(x1), abs(y1)) <= 1.0:
         w = page.rect.width
         h = page.rect.height
-        return fitz.Rect(x0 * w, y0 * h, x1 * w, y1 * h)
-    return fitz.Rect(x0, y0, x1, y1)
+        rect = fitz.Rect(x0 * w, y0 * h, x1 * w, y1 * h)
+    else:
+        rect = fitz.Rect(x0, y0, x1, y1)
+    rect = rect.normalize()
+    if (page.rotation or 0) % 360 != 0:
+        rect = (rect * page.derotation_matrix).normalize()
+    return rect
 
 
 def _scrub_text_value(text: str, keywords: list[str], case_sensitive: bool) -> tuple[str, int]:
@@ -191,12 +219,10 @@ def _scrub_metadata_and_toc(doc: fitz.Document, keywords: list[str], case_sensit
     try:
         xmp = doc.get_xml_metadata()
         if xmp:
-            new_xmp, xmp_hits = _scrub_text_value(xmp, keywords, case_sensitive)
+            _, xmp_hits = _scrub_text_value(xmp, keywords, case_sensitive)
             if xmp_hits > 0:
                 doc.del_xml_metadata()
                 scrubbed += xmp_hits
-                if new_xmp.strip():
-                    doc.set_xml_metadata(new_xmp)
     except Exception:
         pass
 
@@ -266,11 +292,13 @@ def redact_pdf(
                     page.add_redact_annot(rect, fill=(0, 0, 0))
                     page_hits += 1
 
+            area_rects: list[fitz.Rect] = []
             for target_page, area in validated_areas:
                 if target_page == 0 or target_page == page_index + 1:
                     rect = _resolve_area_rect(page, area)
                     if rect and not rect.is_empty:
                         page.add_redact_annot(rect, fill=(0, 0, 0))
+                        area_rects.append(rect)
                         page_hits += 1
 
             if page_hits > 0:
@@ -281,6 +309,51 @@ def redact_pdf(
                 )
                 redacted_count += page_hits
 
+            if area_rects:
+                for annot in list(page.annots() or []):
+                    if any(r.intersects(annot.rect) for r in area_rects):
+                        page.delete_annot(annot)
+                for widget in list(page.widgets() or []):
+                    if any(r.intersects(widget.rect) for r in area_rects):
+                        page.delete_widget(widget)
+                for link in list(page.get_links() or []):
+                    link_rect = link.get("from")
+                    if link_rect and any(r.intersects(fitz.Rect(link_rect)) for r in area_rects):
+                        page.delete_link(link)
+
+            if cleaned_keywords:
+                for annot in list(page.annots() or []):
+                    info = annot.info or {}
+                    content = str(info.get("content") or "")
+                    title = str(info.get("title") or "")
+                    _, h1 = _scrub_text_value(content, cleaned_keywords, case_sensitive)
+                    _, h2 = _scrub_text_value(title, cleaned_keywords, case_sensitive)
+                    if h1 > 0 or h2 > 0:
+                        page.delete_annot(annot)
+                        redacted_count += h1 + h2
+
+                for widget in list(page.widgets() or []):
+                    fval = str(widget.field_value or "")
+                    _, wh = _scrub_text_value(fval, cleaned_keywords, case_sensitive)
+                    if wh > 0:
+                        page.delete_widget(widget)
+                        redacted_count += wh
+
+                for link in list(page.get_links() or []):
+                    uri = str(link.get("uri") or "")
+                    if uri:
+                        _, lh = _scrub_text_value(uri, cleaned_keywords, case_sensitive)
+                        if lh > 0:
+                            page.delete_link(link)
+                            redacted_count += lh
+
+        if cleaned_keywords:
+            for emb_name in list(doc.embfile_names() or []):
+                _, eh = _scrub_text_value(str(emb_name), cleaned_keywords, case_sensitive)
+                if eh > 0:
+                    doc.embfile_del(emb_name)
+                    redacted_count += eh
+
         redacted_count += _scrub_metadata_and_toc(doc, cleaned_keywords, case_sensitive)
         doc.save(output_path, garbage=4, deflate=True, clean=True)
     return output_path, redacted_count
@@ -289,6 +362,8 @@ def redact_pdf(
 def organize_pdf(input_path: Path, output_path: Path, plan: list[dict]) -> Path:
     if not isinstance(plan, list) or not plan:
         raise ValueError("Düzenleme planında en az bir sayfa bulunmalıdır.")
+    if len(plan) > MAX_PDF_PROCESS_PAGES:
+        raise ValueError(f"Düzenleme planı en fazla {MAX_PDF_PROCESS_PAGES} sayfa içerebilir.")
     with fitz.open(input_path) as src:
         ensure_not_encrypted(src, "Sayfaları Düzenle")
         total = len(src)

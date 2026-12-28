@@ -1,3 +1,4 @@
+from functools import lru_cache
 import io
 import re
 from pathlib import Path
@@ -22,6 +23,7 @@ _METADATA_KEYS = (
 )
 
 
+@lru_cache(maxsize=1)
 def _load_unicode_font() -> fitz.Font:
     font_path = get_unicode_font_path()
     if font_path:
@@ -102,7 +104,16 @@ def sign_pdf(
             if y0 + sig_h > rect.y1:
                 y0 = max(rect.y0, rect.y1 - sig_h)
             target_rect = fitz.Rect(x0, y0, x0 + sig_w, y0 + sig_h)
-            page.insert_image(target_rect, stream=png_bytes, keep_proportion=True, overlay=True)
+            page_rot = int(page.rotation or 0) % 360
+            if page_rot != 0:
+                target_rect = (target_rect * page.derotation_matrix).normalize()
+            page.insert_image(
+                target_rect,
+                stream=png_bytes,
+                rotate=page_rot,
+                keep_proportion=True,
+                overlay=True,
+            )
 
         doc.save(output_path, garbage=3, deflate=True)
     return output_path
@@ -138,17 +149,22 @@ def add_watermark_pdf(
         for idx in indices:
             page = doc[idx]
             rect = page.rect
+            page_rot = int(page.rotation or 0) % 360
+            derot = page.derotation_matrix
             tw = fitz.TextWriter(rect, opacity=safe_opacity, color=rgb)
             if pos == "tile":
                 tile_size = max(10, min(safe_size, 42))
                 tile_width = font.text_length(label, fontsize=tile_size)
+                pivot_v = fitz.Point((rect.x0 + rect.x1) / 2.0, (rect.y0 + rect.y1) / 2.0)
+                pivot_u = pivot_v * derot if page_rot != 0 else pivot_v
                 for row in range(3):
                     for col in range(3):
                         cx = rect.x0 + rect.width * ((col + 0.5) / 3.0)
                         cy = rect.y0 + rect.height * ((row + 0.5) / 3.0)
-                        tw.append((cx - tile_width / 2.0, cy + tile_size * 0.35), label, font=font, fontsize=tile_size)
-                pivot = fitz.Point((rect.x0 + rect.x1) / 2.0, (rect.y0 + rect.y1) / 2.0)
-                tw.write_text(page, morph=(pivot, fitz.Matrix(safe_angle)), overlay=True)
+                        dx = cx - tile_width / 2.0 - pivot_v.x
+                        dy = cy + tile_size * 0.35 - pivot_v.y
+                        tw.append((pivot_u.x + dx, pivot_u.y + dy), label, font=font, fontsize=tile_size)
+                tw.write_text(page, morph=(pivot_u, fitz.Matrix(safe_angle + page_rot)), overlay=True)
             elif pos in ("top-left", "top-right", "bottom-left", "bottom-right"):
                 margin = 28.0
                 if "left" in pos:
@@ -159,14 +175,24 @@ def add_watermark_pdf(
                     py = rect.y0 + margin + safe_size * 0.85
                 else:
                     py = rect.y1 - margin
-                tw.append((px, py), label, font=font, fontsize=safe_size)
-                tw.write_text(page, overlay=True)
+                pt_u = fitz.Point(px, py) * derot if page_rot != 0 else fitz.Point(px, py)
+                tw.append(pt_u, label, font=font, fontsize=safe_size)
+                if page_rot != 0:
+                    tw.write_text(page, morph=(pt_u, fitz.Matrix(page_rot)), overlay=True)
+                else:
+                    tw.write_text(page, overlay=True)
             else:
                 cx = (rect.x0 + rect.x1) / 2.0
                 cy = (rect.y0 + rect.y1) / 2.0
-                tw.append((cx - text_width / 2.0, cy + safe_size * 0.35), label, font=font, fontsize=safe_size)
-                pivot = fitz.Point(cx, cy)
-                tw.write_text(page, morph=(pivot, fitz.Matrix(safe_angle)), overlay=True)
+                pivot_v = fitz.Point(cx, cy)
+                pivot_u = pivot_v * derot if page_rot != 0 else pivot_v
+                tw.append(
+                    (pivot_u.x - text_width / 2.0, pivot_u.y + safe_size * 0.35),
+                    label,
+                    font=font,
+                    fontsize=safe_size,
+                )
+                tw.write_text(page, morph=(pivot_u, fitz.Matrix(safe_angle + page_rot)), overlay=True)
 
         doc.save(output_path, garbage=3, deflate=True)
     return output_path
@@ -219,9 +245,14 @@ def add_page_numbers_pdf(
             else:
                 py = rect.y1 - safe_margin
 
+            page_rot = int(page.rotation or 0) % 360
+            pt_u = fitz.Point(px, py) * page.derotation_matrix if page_rot != 0 else fitz.Point(px, py)
             tw = fitz.TextWriter(rect, color=rgb)
-            tw.append((px, py), label, font=font, fontsize=safe_size)
-            tw.write_text(page, overlay=True)
+            tw.append(pt_u, label, font=font, fontsize=safe_size)
+            if page_rot != 0:
+                tw.write_text(page, morph=(pt_u, fitz.Matrix(page_rot)), overlay=True)
+            else:
+                tw.write_text(page, overlay=True)
 
         doc.save(output_path, garbage=3, deflate=True)
     return output_path

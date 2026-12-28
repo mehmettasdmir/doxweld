@@ -4,6 +4,8 @@ import { useI18n } from '../i18n/I18nContext'
 
 const MAX_UPLOAD_MB = 200
 const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+const MAX_TOTAL_UPLOAD_MB = 400
+const MAX_TOTAL_UPLOAD_BYTES = MAX_TOTAL_UPLOAD_MB * 1024 * 1024
 const OFFICE_EXTS = new Set([
   '.doc', '.docx', '.dotx', '.rtf', '.txt', '.xls', '.xlsx', '.xlsm', '.csv',
   '.ppt', '.pptx', '.pps', '.ppsx', '.odt', '.ods', '.odp', '.odg', '.odf',
@@ -90,12 +92,12 @@ export default function FileDropzone({ accept, multiple, files, onChange, disabl
     for (const file of incoming) {
       const ext = getExtension(file.name)
       const isAllowed = !allowedExtensions || allowedExtensions.has(ext)
-      const isReadable = file.size > 0 || file.type !== '' || ext !== ''
+      const isReadable = file.size > 0
       if (!isAllowed || !isReadable) {
         rejectedFormat.push(file.name)
         continue
       }
-      if (file.size > MAX_UPLOAD_BYTES || runningTotal + file.size > MAX_UPLOAD_BYTES) {
+      if (file.size > MAX_UPLOAD_BYTES || runningTotal + file.size > MAX_TOTAL_UPLOAD_BYTES) {
         rejectedSize.push(`${file.name} (${formatBytes(file.size)})`)
         continue
       }

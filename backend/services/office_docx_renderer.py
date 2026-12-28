@@ -9,6 +9,7 @@ from docx.oxml.ns import qn
 from docx.table import Table as DocxTable
 from docx.text.paragraph import Paragraph as DocxParagraph
 from PIL import Image
+from backend.core.file_utils import validate_zip_limits
 
 _REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 _DRAWING_NS = "http://schemas.openxmlformats.org/drawingml/2006/main"
@@ -348,6 +349,7 @@ def _render_rich_table(
 
 
 def docx_to_pdf(input_path: Path, output_path: Path, render_html_fn) -> Path:
+    validate_zip_limits(input_path)
     try:
         doc = DocxDocument(str(input_path))
     except Exception as exc:

@@ -10,15 +10,16 @@ import {
   Unlock,
   X,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { inspectPdf, submitToolForm, triggerBlobDownload } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
 import FileDropzone from './FileDropzone'
-import PdfThumbnailGrid from './PdfThumbnailGrid'
 import ToolIcon from './ToolIcon'
 import ToolParamsForm from './ToolParamsForm'
-import VisualRedactCanvas from './VisualRedactCanvas'
-import VisualSignCanvas from './VisualSignCanvas'
+
+const PdfThumbnailGrid = lazy(() => import('./PdfThumbnailGrid'))
+const VisualRedactCanvas = lazy(() => import('./VisualRedactCanvas'))
+const VisualSignCanvas = lazy(() => import('./VisualSignCanvas'))
 
 const VISUAL_TOOL_IDS = new Set([
   'organize-pdf',
@@ -158,7 +159,7 @@ export default function ToolModal({
   const [fieldErrors, setFieldErrors] = useState({})
   const [pdfInfo, setPdfInfo] = useState(null)
   const [inspecting, setInspecting] = useState(false)
-  const [inspectError, setInspectError] = useState(null)
+  const [inspectError, setInspectError] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -206,7 +207,7 @@ export default function ToolModal({
   useEffect(() => {
     let active = true
     setPdfInfo(null)
-    setInspectError(null)
+    setInspectError(false)
     if (files.length === 1 && files[0].name.toLowerCase().endsWith('.pdf')) {
       setInspecting(true)
       inspectPdf(files[0])
@@ -215,12 +216,12 @@ export default function ToolModal({
           if (info) {
             setPdfInfo(info)
           } else {
-            setInspectError(t('modal.inspectError'))
+            setInspectError(true)
           }
         })
         .catch(() => {
           if (!active) return
-          setInspectError(t('modal.inspectError'))
+          setInspectError(true)
         })
         .finally(() => {
           if (active) setInspecting(false)
@@ -231,7 +232,7 @@ export default function ToolModal({
     return () => {
       active = false
     }
-  }, [files, t])
+  }, [files])
 
   useEffect(() => {
     const focusableSelector =
@@ -712,7 +713,7 @@ export default function ToolModal({
           {!inspecting && inspectError && (
             <div className="studio-badge-warn flex items-center gap-2 rounded-[4px] px-3 py-2 text-[13px]">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-              <span>{inspectError}</span>
+              <span>{t('modal.inspectError')}</span>
             </div>
           )}
 
@@ -770,63 +771,71 @@ export default function ToolModal({
           />
 
           {activePdfFile && tool.id === 'organize-pdf' && (
-            <PdfThumbnailGrid
-              file={activePdfFile}
-              mode="organize"
-              disabled={submitting}
-              onPlanChange={(nextPlan) => {
-                setOrganizePlan(nextPlan)
-                setResult(null)
-                setError(null)
-              }}
-            />
+            <Suspense fallback={null}>
+              <PdfThumbnailGrid
+                file={activePdfFile}
+                mode="organize"
+                disabled={submitting}
+                onPlanChange={(nextPlan) => {
+                  setOrganizePlan(nextPlan)
+                  setResult(null)
+                  setError(null)
+                }}
+              />
+            </Suspense>
           )}
 
           {activePdfFile &&
             (tool.id === 'delete-pages' ||
               tool.id === 'rotate-pdf' ||
               (tool.id === 'split-pdf' && paramValues.mode === 'ranges')) && (
-              <PdfThumbnailGrid
-                file={activePdfFile}
-                mode="select"
-                variant={
-                  tool.id === 'delete-pages'
-                    ? 'delete'
-                    : tool.id === 'rotate-pdf'
-                      ? 'rotate'
-                      : 'default'
-                }
-                selectedSpec={tool.id === 'split-pdf' ? paramValues.ranges : paramValues.pages}
-                rotateAngle={tool.id === 'rotate-pdf' ? Number(paramValues.angle || 0) : 0}
-                disabled={submitting}
-                onSelectionChange={(spec) =>
-                  updateParam(tool.id === 'split-pdf' ? 'ranges' : 'pages', spec)
-                }
-              />
+              <Suspense fallback={null}>
+                <PdfThumbnailGrid
+                  file={activePdfFile}
+                  mode="select"
+                  variant={
+                    tool.id === 'delete-pages'
+                      ? 'delete'
+                      : tool.id === 'rotate-pdf'
+                        ? 'rotate'
+                        : 'default'
+                  }
+                  selectedSpec={tool.id === 'split-pdf' ? paramValues.ranges : paramValues.pages}
+                  rotateAngle={tool.id === 'rotate-pdf' ? Number(paramValues.angle || 0) : 0}
+                  disabled={submitting}
+                  onSelectionChange={(spec) =>
+                    updateParam(tool.id === 'split-pdf' ? 'ranges' : 'pages', spec)
+                  }
+                />
+              </Suspense>
             )}
 
           {activePdfFile && tool.id === 'redact-pdf' && (
-            <VisualRedactCanvas
-              file={activePdfFile}
-              totalPages={pdfInfo?.pages || 1}
-              areasJson={paramValues.areas}
-              disabled={submitting}
-              onAreasChange={(nextJson) => updateParam('areas', nextJson)}
-            />
+            <Suspense fallback={null}>
+              <VisualRedactCanvas
+                file={activePdfFile}
+                totalPages={pdfInfo?.pages || 1}
+                areasJson={paramValues.areas}
+                disabled={submitting}
+                onAreasChange={(nextJson) => updateParam('areas', nextJson)}
+              />
+            </Suspense>
           )}
 
           {activePdfFile && tool.id === 'sign-pdf' && (
-            <VisualSignCanvas
-              file={activePdfFile}
-              totalPages={pdfInfo?.pages || 1}
-              value={signState}
-              disabled={submitting}
-              onChange={(next) => {
-                setSignState(next)
-                setResult(null)
-                setError(null)
-              }}
-            />
+            <Suspense fallback={null}>
+              <VisualSignCanvas
+                file={activePdfFile}
+                totalPages={pdfInfo?.pages || 1}
+                value={signState}
+                disabled={submitting}
+                onChange={(next) => {
+                  setSignState(next)
+                  setResult(null)
+                  setError(null)
+                }}
+              />
+            </Suspense>
           )}
 
           {activePdfFile && tool.id === 'clean-metadata-pdf' && pdfInfo && (

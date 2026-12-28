@@ -1,6 +1,9 @@
 import json
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from backend.core.file_utils import (
+    MAX_TOTAL_UPLOAD_BYTES,
+    MAX_UPLOAD_FILES,
     build_file_response,
     cleanup_dir,
     create_job_dir,
@@ -23,13 +26,19 @@ router = APIRouter(prefix="/api/organize-security", tags=["organize-security"])
 async def merge_endpoint(files: list[UploadFile] = File(...)):
     job_dir = create_job_dir()
     try:
+        if len(files) > MAX_UPLOAD_FILES:
+            raise HTTPException(status_code=400, detail=f"En fazla {MAX_UPLOAD_FILES} dosya yüklenebilir.")
         saved: list = []
+        total_bytes = 0
         for index, upload in enumerate(files):
             path = await save_upload(upload, job_dir, prefix=f"{index:03d}_")
             ensure_extension(path, {".pdf"}, "PDF Birleştir")
+            total_bytes += path.stat().st_size
+            if total_bytes > MAX_TOTAL_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Toplam yükleme boyutu güvenlik sınırını aşıyor.")
             saved.append(path)
         output_path = job_dir / "birlesik.pdf"
-        merge_pdfs(saved, output_path)
+        await run_in_threadpool(merge_pdfs, saved, output_path)
         return build_file_response(output_path, "birlesik.pdf", "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -54,7 +63,7 @@ async def split_endpoint(
         ensure_extension(input_path, {".pdf"}, "PDF Böl")
         output_dir = job_dir / "out"
         output_dir.mkdir(exist_ok=True)
-        out_path, download_name, media_type = split_pdf(input_path, output_dir, mode=mode, ranges=ranges)
+        out_path, download_name, media_type = await run_in_threadpool(split_pdf, input_path, output_dir, mode, ranges)
         return build_file_response(out_path, download_name, media_type, job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -80,13 +89,14 @@ async def protect_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Koru")
         output_path = job_dir / f"{input_path.stem}_korumali.pdf"
-        protect_pdf(
+        await run_in_threadpool(
+            protect_pdf,
             input_path,
             output_path,
-            user_password=user_password,
-            owner_password=owner_password or None,
-            allow_print=allow_print,
-            allow_copy=allow_copy,
+            user_password,
+            owner_password or None,
+            allow_print,
+            allow_copy,
         )
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
@@ -110,7 +120,7 @@ async def unlock_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Kilidini Aç")
         output_path = job_dir / f"{input_path.stem}_kilitsiz.pdf"
-        unlock_pdf(input_path, output_path, password=password)
+        await run_in_threadpool(unlock_pdf, input_path, output_path, password)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -142,12 +152,13 @@ async def redact_endpoint(
                 raise ValueError("Alan verisi bir JSON dizisi olmalıdır.")
             area_list = parsed
         output_path = job_dir / f"{input_path.stem}_sansurlu.pdf"
-        _, redacted_count = redact_pdf(
+        _, redacted_count = await run_in_threadpool(
+            redact_pdf,
             input_path,
             output_path,
-            keywords=keyword_list,
-            areas=area_list,
-            case_sensitive=case_sensitive,
+            keyword_list,
+            area_list,
+            case_sensitive,
         )
         return build_file_response(
             output_path,
@@ -183,7 +194,7 @@ async def organize_endpoint(
         if not isinstance(parsed, list):
             raise ValueError("Sayfa düzenleme planı bir JSON dizisi olmalıdır.")
         output_path = job_dir / f"{input_path.stem}_duzenlenmis.pdf"
-        organize_pdf(input_path, output_path, plan=parsed)
+        await run_in_threadpool(organize_pdf, input_path, output_path, parsed)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)

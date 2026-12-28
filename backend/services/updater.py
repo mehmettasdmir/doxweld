@@ -14,6 +14,7 @@ from backend.core.file_utils import sanitize_filename
 
 UPDATES_DIR = TEMP_DIR / "updates"
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_INSTALLER_NAME_RE = re.compile(r"^doxweld-setup-[A-Za-z0-9._-]+\.exe$", re.IGNORECASE)
 _SHA256_LINE_RE = re.compile(r"^([0-9a-fA-F]{64})\s+\*?(.+)$")
 _ALLOWED_DOWNLOAD_HOSTS = {
     "github.com",
@@ -21,6 +22,7 @@ _ALLOWED_DOWNLOAD_HOSTS = {
     "release-assets.githubusercontent.com",
 }
 _CHUNK_SIZE = 262144
+_MAX_META_BYTES = 2 * 1024 * 1024
 _MAX_INSTALLER_BYTES = 500 * 1024 * 1024
 
 _state_lock = threading.Lock()
@@ -61,17 +63,67 @@ def validate_repo_slug(repo: str) -> str:
     cleaned = (repo or "").strip().strip("/")
     if not _REPO_RE.match(cleaned):
         raise ValueError(f"Geçersiz GitHub repo formatı: {repo}")
+    owner, name = cleaned.split("/", 1)
+    if owner in (".", "..") or name in (".", ".."):
+        raise ValueError(f"Geçersiz GitHub repo formatı: {repo}")
     return cleaned
 
 
-def validate_download_url(url: str) -> str:
+def validate_download_url(url: str, allowed_repo: str | None = None) -> str:
     parsed = urllib.parse.urlparse((url or "").strip())
     if parsed.scheme.lower() != "https":
         raise ValueError("Güncelleme indirme bağlantısı HTTPS olmalıdır.")
     host = (parsed.hostname or "").lower()
     if host not in _ALLOWED_DOWNLOAD_HOSTS:
         raise ValueError(f"Güvenilmeyen güncelleme sunucusu: {host or 'bilinmiyor'}")
+    if allowed_repo and host == "github.com":
+        prefix = f"/{allowed_repo.lower()}/releases/download/"
+        if not parsed.path.lower().startswith(prefix):
+            raise ValueError("İndirme bağlantısı yapılandırılan depoya ait değil.")
     return url.strip()
+
+
+def validate_release_page_url(url: str, repo_slug: str) -> str:
+    fallback = f"https://github.com/{repo_slug}/releases/latest"
+    candidate = (url or "").strip()
+    if not candidate:
+        return fallback
+    parsed = urllib.parse.urlparse(candidate)
+    if parsed.scheme.lower() != "https" or (parsed.hostname or "").lower() != "github.com":
+        return fallback
+    if not parsed.path.lower().startswith(f"/{repo_slug.lower()}/"):
+        return fallback
+    return candidate
+
+
+class _StrictRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self, allowed_hosts: set[str], allowed_repo: str | None = None):
+        super().__init__()
+        self._allowed_hosts = allowed_hosts
+        self._allowed_repo = allowed_repo
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlparse((newurl or "").strip())
+        if parsed.scheme.lower() != "https":
+            raise ValueError("Yönlendirme HTTPS dışına engellendi.")
+        host = (parsed.hostname or "").lower()
+        if host not in self._allowed_hosts:
+            raise ValueError(f"Güvenilmeyen yönlendirme sunucusu: {host or 'bilinmiyor'}")
+        if self._allowed_repo and host == "github.com":
+            prefix = f"/{self._allowed_repo.lower()}/releases/download/"
+            if not parsed.path.lower().startswith(prefix):
+                raise ValueError("Yönlendirme yapılandırılan depo dışına engellendi.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _urlopen_strict(
+    req: urllib.request.Request,
+    timeout: float,
+    allowed_hosts: set[str],
+    allowed_repo: str | None = None,
+):
+    opener = urllib.request.build_opener(_StrictRedirectHandler(allowed_hosts, allowed_repo))
+    return opener.open(req, timeout=timeout)
 
 
 def parse_sha256_sums(content: str) -> dict[str, str]:
@@ -105,13 +157,24 @@ def select_release_assets(assets: list[dict]) -> tuple[dict | None, dict | None]
     return installer, checksums
 
 
-def _fetch_bytes(url: str, timeout: float = 15.0, headers: dict[str, str] | None = None) -> bytes:
+def _fetch_bytes(
+    url: str,
+    timeout: float = 15.0,
+    headers: dict[str, str] | None = None,
+    allowed_hosts: set[str] | None = None,
+    allowed_repo: str | None = None,
+    max_bytes: int = _MAX_META_BYTES,
+) -> bytes:
     req_headers = {"User-Agent": f"Doxweld/{APP_VERSION}"}
     if headers:
         req_headers.update(headers)
     req = urllib.request.Request(url, headers=req_headers)
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read()
+    hosts = allowed_hosts or {"api.github.com"}
+    with _urlopen_strict(req, timeout=timeout, allowed_hosts=hosts, allowed_repo=allowed_repo) as resp:
+        data = resp.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError("Uzak yanıt boyut sınırını aşıyor.")
+    return data
 
 
 def check_for_updates(repo: str | None = None, current_version: str = APP_VERSION) -> dict:
@@ -140,6 +203,16 @@ def check_for_updates(repo: str | None = None, current_version: str = APP_VERSIO
     installer, checksums = select_release_assets(data.get("assets") or [])
     installer_url = str(installer.get("browser_download_url") or "") if installer else ""
     checksums_url = str(checksums.get("browser_download_url") or "") if checksums else ""
+    if installer_url:
+        try:
+            installer_url = validate_download_url(installer_url, allowed_repo=slug)
+        except ValueError:
+            installer_url = ""
+    if checksums_url:
+        try:
+            checksums_url = validate_download_url(checksums_url, allowed_repo=slug)
+        except ValueError:
+            checksums_url = ""
     sha256_available = bool(checksums_url)
     can_auto_install = bool(installer_url and sha256_available and sys.platform == "win32")
 
@@ -151,7 +224,7 @@ def check_for_updates(repo: str | None = None, current_version: str = APP_VERSIO
         "update_available": update_available,
         "release_name": str(data.get("name") or tag or latest_version),
         "release_notes": str(data.get("body") or ""),
-        "release_url": str(data.get("html_url") or f"https://github.com/{slug}/releases/latest"),
+        "release_url": validate_release_page_url(str(data.get("html_url") or ""), slug),
         "published_at": str(data.get("published_at") or ""),
         "installer_name": str(installer.get("name") or "") if installer else "",
         "installer_size": int(installer.get("size") or 0) if installer else 0,
@@ -211,11 +284,19 @@ def _download_and_verify_worker(
     safe_name: str,
     checksums_url: str,
     version: str,
+    allowed_repo: str | None = None,
 ) -> None:
     target_path = UPDATES_DIR / safe_name
+    temp_path = UPDATES_DIR / f".{safe_name}.tmp"
     try:
         UPDATES_DIR.mkdir(parents=True, exist_ok=True)
-        checksum_bytes = _fetch_bytes(checksums_url, timeout=15.0)
+        checksum_bytes = _fetch_bytes(
+            checksums_url,
+            timeout=15.0,
+            allowed_hosts=_ALLOWED_DOWNLOAD_HOSTS,
+            allowed_repo=allowed_repo,
+            max_bytes=256 * 1024,
+        )
         sums = parse_sha256_sums(checksum_bytes.decode("utf-8", errors="replace"))
         expected = sums.get(safe_name.lower(), "")
         if not expected:
@@ -225,13 +306,18 @@ def _download_and_verify_worker(
         req = urllib.request.Request(installer_url, headers={"User-Agent": f"Doxweld/{APP_VERSION}"})
         hasher = hashlib.sha256()
         downloaded = 0
-        with urllib.request.urlopen(req, timeout=60.0) as resp:
+        with _urlopen_strict(
+            req,
+            timeout=60.0,
+            allowed_hosts=_ALLOWED_DOWNLOAD_HOSTS,
+            allowed_repo=allowed_repo,
+        ) as resp:
             content_len = resp.headers.get("Content-Length")
             total = int(content_len) if content_len and content_len.isdigit() else 0
             if total > _MAX_INSTALLER_BYTES:
                 raise ValueError("Kurulum dosyası boyut sınırını aşıyor.")
             _set_state(total_bytes=total)
-            with target_path.open("wb") as out:
+            with temp_path.open("wb") as out:
                 while True:
                     chunk = resp.read(_CHUNK_SIZE)
                     if not chunk:
@@ -247,9 +333,10 @@ def _download_and_verify_worker(
         _set_state(status="verifying", downloaded_bytes=downloaded, percent=99)
         actual = hasher.hexdigest().lower()
         if not hmac.compare_digest(actual, expected):
-            target_path.unlink(missing_ok=True)
+            temp_path.unlink(missing_ok=True)
             raise ValueError("SHA-256 doğrulaması başarısız oldu; indirilen dosya silindi.")
 
+        temp_path.replace(target_path)
         _set_state(
             status="ready",
             version=version,
@@ -259,6 +346,7 @@ def _download_and_verify_worker(
             error="",
         )
     except Exception as exc:
+        temp_path.unlink(missing_ok=True)
         target_path.unlink(missing_ok=True)
         _set_state(status="error", installer_path="", error=str(exc))
 
@@ -268,12 +356,14 @@ def start_update_download(
     installer_name: str,
     checksums_url: str,
     version: str = "",
+    allowed_repo: str | None = None,
 ) -> dict:
-    valid_installer_url = validate_download_url(installer_url)
-    valid_checksums_url = validate_download_url(checksums_url)
+    repo_slug = validate_repo_slug(allowed_repo) if allowed_repo else None
+    valid_installer_url = validate_download_url(installer_url, allowed_repo=repo_slug)
+    valid_checksums_url = validate_download_url(checksums_url, allowed_repo=repo_slug)
     safe_name = sanitize_filename(installer_name)
-    if not safe_name.lower().endswith(".exe"):
-        raise ValueError("Yalnızca .exe kurulum dosyası indirilebilir.")
+    if not _INSTALLER_NAME_RE.match(safe_name):
+        raise ValueError("Geçersiz kurulum dosyası adı (Doxweld-Setup-*.exe bekleniyor).")
 
     with _state_lock:
         if _update_state.get("status") in ("downloading", "verifying"):
@@ -296,11 +386,28 @@ def start_update_download(
 
     thread = threading.Thread(
         target=_download_and_verify_worker,
-        args=(valid_installer_url, safe_name, valid_checksums_url, version.strip()),
+        args=(valid_installer_url, safe_name, valid_checksums_url, version.strip(), repo_slug),
         daemon=True,
     )
     thread.start()
     return _snapshot_state()
+
+
+def start_update_download_latest() -> dict:
+    info = check_for_updates()
+    if not info.get("configured"):
+        raise ValueError("Güncelleme deposu yapılandırılmamış.")
+    if not info.get("update_available"):
+        raise ValueError("İndirilecek yeni bir güncelleme bulunamadı.")
+    if not info.get("installer_url") or not info.get("checksums_url") or not info.get("installer_name"):
+        raise ValueError("Bu sürüm için doğrulanabilir kurulum dosyası bulunamadı.")
+    return start_update_download(
+        installer_url=info["installer_url"],
+        installer_name=info["installer_name"],
+        checksums_url=info["checksums_url"],
+        version=info.get("latest_version", ""),
+        allowed_repo=info.get("repo"),
+    )
 
 
 def launch_downloaded_installer(shutdown_callback=None) -> dict:

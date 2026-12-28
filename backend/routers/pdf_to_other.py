@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from backend.core.file_utils import (
     build_file_response,
     cleanup_dir,
@@ -25,7 +26,7 @@ async def word_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF'den Word'e")
         output_path = job_dir / f"{input_path.stem}.docx"
-        _, notice = pdf_to_word(input_path, output_path)
+        _, notice = await run_in_threadpool(pdf_to_word, input_path, output_path)
         headers = {"X-Doxweld-Notice": notice} if notice else None
         return build_file_response(
             output_path,
@@ -52,7 +53,7 @@ async def excel_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF'den Excel'e")
         output_path = job_dir / f"{input_path.stem}.xlsx"
-        pdf_to_excel(input_path, output_path)
+        await run_in_threadpool(pdf_to_excel, input_path, output_path)
         return build_file_response(
             output_path,
             output_path.name,
@@ -80,7 +81,7 @@ async def powerpoint_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF'den PowerPoint'e")
         output_path = job_dir / f"{input_path.stem}.pptx"
-        pdf_to_powerpoint(input_path, output_path, dpi=dpi)
+        await run_in_threadpool(pdf_to_powerpoint, input_path, output_path, dpi)
         return build_file_response(
             output_path,
             output_path.name,
@@ -110,7 +111,7 @@ async def jpg_endpoint(
         ensure_extension(input_path, {".pdf"}, "PDF'den JPG'ye")
         out_dir = job_dir / "out"
         out_dir.mkdir(exist_ok=True)
-        out_path, name, media_type = pdf_to_images(input_path, out_dir, image_format="jpg", dpi=dpi, quality=quality)
+        out_path, name, media_type = await run_in_threadpool(pdf_to_images, input_path, out_dir, "jpg", dpi, quality)
         return build_file_response(out_path, name, media_type, job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -134,7 +135,7 @@ async def png_endpoint(
         ensure_extension(input_path, {".pdf"}, "PDF'den PNG'ye")
         out_dir = job_dir / "out"
         out_dir.mkdir(exist_ok=True)
-        out_path, name, media_type = pdf_to_images(input_path, out_dir, image_format="png", dpi=dpi)
+        out_path, name, media_type = await run_in_threadpool(pdf_to_images, input_path, out_dir, "png", dpi)
         return build_file_response(out_path, name, media_type, job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -155,7 +156,7 @@ async def extract_images_endpoint(file: UploadFile = File(...)):
         ensure_extension(input_path, {".pdf"}, "PDF Görüntülerini Çıkarın")
         out_dir = job_dir / "out"
         out_dir.mkdir(exist_ok=True)
-        zip_path = extract_pdf_images(input_path, out_dir)
+        zip_path = await run_in_threadpool(extract_pdf_images, input_path, out_dir)
         return build_file_response(zip_path, zip_path.name, "application/zip", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -178,7 +179,7 @@ async def pdfa_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF'den PDF/A'ya")
         output_path = job_dir / f"{input_path.stem}_pdfa.pdf"
-        _, notice = pdf_to_pdfa(input_path, output_path, conformance=conformance)
+        _, notice = await run_in_threadpool(pdf_to_pdfa, input_path, output_path, conformance)
         headers = {"X-Doxweld-Notice": notice} if notice else None
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir, headers=headers)
     except HTTPException:

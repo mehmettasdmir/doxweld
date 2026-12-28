@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 import pymupdf as fitz
-from backend.core.file_utils import get_unicode_font_path
+from backend.core.file_utils import get_unicode_font_path, validate_zip_limits
 from backend.services.office_docx_renderer import docx_to_pdf
 from backend.services.office_pptx_renderer import pptx_to_pdf
 from backend.services.office_xlsx_renderer import xlsx_to_pdf
@@ -38,6 +38,7 @@ _ODF_NS = {
     "draw": "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0",
 }
 
+_RTF_CMD_RE = re.compile(r"([a-zA-Z]+)(-?\d+)? ?")
 _RTF_SKIP_DESTINATIONS = {
     "fonttbl",
     "colortbl",
@@ -200,11 +201,11 @@ def _extract_rtf_text(rtf: str) -> str:
                     out.append("\n")
                 i += 1
             else:
-                match = re.match(r"([a-zA-Z]+)(-?\d+)? ?", rtf[i:])
+                match = _RTF_CMD_RE.match(rtf, i)
                 if match:
                     word = match.group(1).lower()
                     param = match.group(2)
-                    i += match.end()
+                    i = match.end()
                     if ignorable or word in _RTF_SKIP_DESTINATIONS:
                         skip = True
                         ignorable = False
@@ -284,6 +285,7 @@ def _csv_to_pdf(input_path: Path, output_path: Path) -> Path:
 
 
 def _load_odf_content(input_path: Path) -> ET.Element:
+    validate_zip_limits(input_path)
     try:
         with zipfile.ZipFile(input_path, "r") as zf:
             xml_bytes = zf.read("content.xml")
@@ -364,6 +366,23 @@ def _ods_to_pdf(input_path: Path, output_path: Path) -> Path:
     return render_html_to_pdf("".join(sections), output_path, landscape=max_cols > 6)
 
 
+def _collect_odp_slide_parts(node: ET.Element, parts: list[str]) -> None:
+    p_tag = f"{{{_ODF_NS['text']}}}p"
+    table_tag = f"{{{_ODF_NS['table']}}}table"
+    for child in node:
+        if child.tag == table_tag:
+            rows, _ = _extract_odf_table(child)
+            if rows:
+                parts.append(_render_table_html(rows, header_first=True))
+            continue
+        if child.tag == p_tag:
+            txt = _xml_text(child)
+            if txt:
+                parts.append(f"<p>{html.escape(txt)}</p>")
+            continue
+        _collect_odp_slide_parts(child, parts)
+
+
 def _odp_to_pdf(input_path: Path, output_path: Path) -> Path:
     root = _load_odf_content(input_path)
     pages = root.findall(".//office:presentation/draw:page", _ODF_NS)
@@ -376,15 +395,7 @@ def _odp_to_pdf(input_path: Path, output_path: Path) -> Path:
         parts: list[str] = [
             f"<div class='slide-meta'>{html.escape(name)} ({idx} / {total})</div>"
         ]
-        for elem in page_elem.iter():
-            if elem.tag == f"{{{_ODF_NS['text']}}}p":
-                txt = _xml_text(elem)
-                if txt:
-                    parts.append(f"<p>{html.escape(txt)}</p>")
-            elif elem.tag == f"{{{_ODF_NS['table']}}}table":
-                rows, _ = _extract_odf_table(elem)
-                if rows:
-                    parts.append(_render_table_html(rows, header_first=True))
+        _collect_odp_slide_parts(page_elem, parts)
         break_cls = " page-break" if idx < total else ""
         blocks.append(f"<div class='slide-box{break_cls}'>{''.join(parts)}</div>")
     return render_html_to_pdf("".join(blocks), output_path, landscape=True)

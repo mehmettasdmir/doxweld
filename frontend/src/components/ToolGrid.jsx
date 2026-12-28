@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import { useI18n } from '../i18n/I18nContext'
 import ToolIcon from './ToolIcon'
 
@@ -36,7 +37,7 @@ function ToolRow({ tool, missingLabel, onSelectTool }) {
   )
 }
 
-export default function ToolGrid({
+function ToolGrid({
   categories,
   tools,
   health,
@@ -46,6 +47,18 @@ export default function ToolGrid({
 }) {
   const { t } = useI18n()
   const externalTools = health?.external_tools || {}
+  const grouped = useMemo(() => {
+    const map = new Map()
+    for (const tool of tools) {
+      const list = map.get(tool.categoryId)
+      if (list) {
+        list.push(tool)
+      } else {
+        map.set(tool.categoryId, [tool])
+      }
+    }
+    return map
+  }, [tools])
 
   if (tools.length === 0) {
     return (
@@ -59,7 +72,7 @@ export default function ToolGrid({
     return (
       <div className="flex flex-col">
         {categories.map((category) => {
-          const categoryTools = tools.filter((tool) => tool.categoryId === category.id)
+          const categoryTools = grouped.get(category.id) || []
           if (categoryTools.length === 0) return null
 
           return (
@@ -97,3 +110,5 @@ export default function ToolGrid({
     </div>
   )
 }
+
+export default memo(ToolGrid)

@@ -4,9 +4,11 @@ import re
 from pathlib import Path
 import openpyxl
 from openpyxl.utils import get_column_letter
+from backend.core.file_utils import validate_zip_limits
 
 _MAX_ROWS = 2000
 _MAX_COLS = 50
+_MAX_SHEETS = 50
 _HEX_RE = re.compile(r"^[0-9a-fA-F]{6}$")
 
 
@@ -59,8 +61,8 @@ def _render_sheet_html(ws, sheet_name: str) -> tuple[str, int]:
     for merged_range in ws.merged_cells.ranges:
         r1 = max(1, merged_range.min_row)
         c1 = max(1, merged_range.min_col)
-        r2 = min(_MAX_ROWS, merged_range.max_row)
-        c2 = min(_MAX_COLS, merged_range.max_col)
+        r2 = min(max_r, merged_range.max_row)
+        c2 = min(max_c, merged_range.max_col)
         if r1 > r2 or c1 > c2:
             continue
         merged_spans[(r1, c1)] = (r2 - r1 + 1, c2 - c1 + 1)
@@ -162,6 +164,7 @@ def _render_sheet_html(ws, sheet_name: str) -> tuple[str, int]:
 
 
 def xlsx_to_pdf(input_path: Path, output_path: Path, render_html_fn) -> Path:
+    validate_zip_limits(input_path)
     try:
         wb = openpyxl.load_workbook(str(input_path), data_only=True, read_only=False)
     except Exception as exc:
@@ -170,7 +173,7 @@ def xlsx_to_pdf(input_path: Path, output_path: Path, render_html_fn) -> Path:
     sections: list[str] = []
     global_max_cols = 0
     try:
-        sheet_names = list(wb.sheetnames)
+        sheet_names = list(wb.sheetnames)[:_MAX_SHEETS]
         for name in sheet_names:
             ws = wb[name]
             sheet_html, max_cols = _render_sheet_html(ws, name)

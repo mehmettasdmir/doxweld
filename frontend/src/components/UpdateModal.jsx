@@ -52,6 +52,8 @@ export default function UpdateModal({
 
   useEffect(() => {
     if (!open) return undefined
+    setCheckError('')
+    setInstalling(false)
     prevFocusRef.current = document.activeElement
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
@@ -108,14 +110,18 @@ export default function UpdateModal({
     if (downloadState.status !== 'downloading' && downloadState.status !== 'verifying') {
       return undefined
     }
+    let cancelled = false
     const timer = setInterval(async () => {
       try {
         const next = await fetchUpdateStatus()
-        setDownloadState(next)
+        if (!cancelled) setDownloadState(next)
       } catch {
       }
     }, 400)
-    return () => clearInterval(timer)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
   }, [open, downloadState.status])
 
   if (!open) return null
@@ -154,14 +160,17 @@ export default function UpdateModal({
     setInstalling(true)
     setCheckError('')
     try {
-      await installDownloadedUpdate()
+      const res = await installDownloadedUpdate()
+      if (!res?.will_exit) {
+        setInstalling(false)
+      }
     } catch (err) {
       setCheckError(err.message || t('updater.installFailed'))
       setInstalling(false)
     }
   }
 
-  const versionLabel = config?.current_version || currentVersion || '1.0.2'
+  const versionLabel = config?.current_version || currentVersion || '1.0.3'
   const repoLabel = info?.repo || config?.repo || ''
   const unconfigured = info ? !info.configured : config ? !config.configured : false
   const isBusy = downloadState.status === 'downloading' || downloadState.status === 'verifying'
@@ -263,7 +272,7 @@ export default function UpdateModal({
                     </p>
                   )}
                 </div>
-                {info.release_url && (
+                {typeof info.release_url === 'string' && info.release_url.startsWith('https://github.com/') && (
                   <a
                     href={info.release_url}
                     target="_blank"

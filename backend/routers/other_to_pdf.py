@@ -1,6 +1,9 @@
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from backend.core.exceptions import ExternalToolMissingError
 from backend.core.file_utils import (
+    MAX_TOTAL_UPLOAD_BYTES,
+    MAX_UPLOAD_FILES,
     build_file_response,
     cleanup_dir,
     create_job_dir,
@@ -33,10 +36,10 @@ async def html_endpoint(
         if file is not None and file.filename:
             input_path = await save_upload(file, job_dir)
             ensure_extension(input_path, {".html", ".htm"}, "HTML'den PDF'ye")
-            content = input_path.read_text(encoding="utf-8", errors="ignore")
+            content = await run_in_threadpool(input_path.read_text, "utf-8", "ignore")
             stem = input_path.stem
         output_path = job_dir / f"{stem}.pdf"
-        html_to_pdf(content, output_path)
+        await run_in_threadpool(html_to_pdf, content, output_path)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -56,13 +59,19 @@ async def image_endpoint(
 ):
     job_dir = create_job_dir()
     try:
+        if len(files) > MAX_UPLOAD_FILES:
+            raise HTTPException(status_code=400, detail=f"En fazla {MAX_UPLOAD_FILES} dosya yüklenebilir.")
         saved: list = []
+        total_bytes = 0
         for index, upload in enumerate(files):
             path = await save_upload(upload, job_dir, prefix=f"{index:03d}_")
             ensure_extension(path, IMAGE_EXTENSIONS, "Görselden PDF'ye")
+            total_bytes += path.stat().st_size
+            if total_bytes > MAX_TOTAL_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Toplam yükleme boyutu güvenlik sınırını aşıyor.")
             saved.append(path)
         output_path = job_dir / "gorseller.pdf"
-        images_to_pdf(saved, output_path, page_size=page_size)
+        await run_in_threadpool(images_to_pdf, saved, output_path, page_size)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -82,7 +91,7 @@ async def autocad_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".dxf", ".dwg"}, "AutoCAD'den PDF'ye")
         output_path = job_dir / f"{input_path.stem}.pdf"
-        autocad_to_pdf(input_path, output_path)
+        await run_in_threadpool(autocad_to_pdf, input_path, output_path)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except ExternalToolMissingError as exc:
         cleanup_dir(job_dir)
@@ -105,7 +114,7 @@ async def ebook_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".epub"}, "eBooks'tan PDF'ye")
         output_path = job_dir / f"{input_path.stem}.pdf"
-        ebook_to_pdf(input_path, output_path)
+        await run_in_threadpool(ebook_to_pdf, input_path, output_path)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -125,7 +134,7 @@ async def dicom_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".dcm", ".dicom"}, "DICOM'dan PDF'ye")
         output_path = job_dir / f"{input_path.stem}.pdf"
-        dicom_to_pdf(input_path, output_path)
+        await run_in_threadpool(dicom_to_pdf, input_path, output_path)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
         cleanup_dir(job_dir)
@@ -145,7 +154,7 @@ async def eps_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".eps", ".ps"}, "EPS'den PDF'ye")
         output_path = job_dir / f"{input_path.stem}.pdf"
-        eps_to_pdf(input_path, output_path)
+        await run_in_threadpool(eps_to_pdf, input_path, output_path)
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except ExternalToolMissingError as exc:
         cleanup_dir(job_dir)

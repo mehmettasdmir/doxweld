@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from backend.core.file_utils import (
     cleanup_dir,
     create_job_dir,
@@ -21,7 +22,7 @@ async def thumbnails_endpoint(
     try:
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Önizleme")
-        return render_pdf_thumbnails(input_path, start=start, limit=limit, width=width)
+        return await run_in_threadpool(render_pdf_thumbnails, input_path, start, limit, width)
     except HTTPException:
         raise
     except ValueError as exc:
@@ -42,7 +43,7 @@ async def page_preview_endpoint(
     try:
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "PDF Sayfa Önizleme")
-        return render_pdf_page(input_path, page=page, width=width)
+        return await run_in_threadpool(render_pdf_page, input_path, page, width)
     except HTTPException:
         raise
     except ValueError as exc:

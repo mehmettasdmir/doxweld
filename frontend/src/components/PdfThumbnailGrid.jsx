@@ -7,7 +7,7 @@ import {
   RotateCw,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchPdfThumbnails } from '../api/client'
 import { useI18n } from '../i18n/I18nContext'
 
@@ -77,9 +77,11 @@ export default function PdfThumbnailGrid({
   const [error, setError] = useState('')
   const [plan, setPlan] = useState([])
   const [dragIndex, setDragIndex] = useState(null)
+  const loadGenRef = useRef(0)
 
   useEffect(() => {
     let active = true
+    loadGenRef.current += 1
     setThumbs([])
     setTotalPages(0)
     setError('')
@@ -118,15 +120,18 @@ export default function PdfThumbnailGrid({
 
   async function handleLoadMore() {
     if (!file || loadingMore || thumbs.length >= totalPages) return
+    const gen = loadGenRef.current
     setLoadingMore(true)
     try {
       const next = await fetchPdfThumbnails(file, thumbs.length + 1, 36, 180)
+      if (gen !== loadGenRef.current) return
       const more = Array.isArray(next?.items) ? next.items : []
       setThumbs((prev) => [...prev, ...more])
     } catch (err) {
+      if (gen !== loadGenRef.current) return
       setError(err.message || t('visual.previewFailed'))
     } finally {
-      setLoadingMore(false)
+      if (gen === loadGenRef.current) setLoadingMore(false)
     }
   }
 
@@ -207,6 +212,12 @@ export default function PdfThumbnailGrid({
     emitPlan(reset)
   }
 
+  const thumbMap = useMemo(() => new Map(thumbs.map((item) => [item.page, item])), [thumbs])
+  const selectedSet = useMemo(
+    () => (mode === 'select' ? parseSelectionSpec(selectedSpec, totalPages) : new Set()),
+    [mode, selectedSpec, totalPages],
+  )
+
   if (loading) {
     return (
       <div className="flex items-center gap-2 rounded-[4px] border border-[var(--border)] bg-[var(--bg-panel)] px-3 py-4 text-[13px] text-[var(--text-secondary)]">
@@ -222,8 +233,6 @@ export default function PdfThumbnailGrid({
 
   if (thumbs.length === 0) return null
 
-  const thumbMap = new Map(thumbs.map((item) => [item.page, item]))
-  const selectedSet = mode === 'select' ? parseSelectionSpec(selectedSpec, totalPages) : new Set()
   const activeCount = mode === 'organize' ? plan.filter((item) => !item.removed).length : selectedSet.size
 
   return (

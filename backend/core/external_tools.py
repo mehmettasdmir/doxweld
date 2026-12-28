@@ -1,13 +1,17 @@
+from concurrent.futures import ThreadPoolExecutor
 import glob
+import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from pydantic import BaseModel
 
 SUBPROCESS_FLAGS = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 _CACHE_TTL_SECONDS = 15.0
+_cache_lock = threading.Lock()
 _tools_cache: tuple[float, dict[str, "ToolStatus"]] | None = None
 
 
@@ -27,10 +31,27 @@ def resolve_console_binary(binary_path: str) -> str:
     return binary_path
 
 
+def _safe_which(binary_name: str) -> str | None:
+    raw_path = os.environ.get("PATH", "")
+    safe_dirs: list[str] = []
+    for entry in raw_path.split(os.pathsep):
+        cleaned = entry.strip()
+        if not cleaned or cleaned in (".", ".."):
+            continue
+        if not os.path.isabs(cleaned):
+            continue
+        safe_dirs.append(cleaned)
+    if not safe_dirs:
+        return None
+    found = shutil.which(binary_name, path=os.pathsep.join(safe_dirs))
+    if not found:
+        return None
+    if sys.platform == "win32" and Path(found).suffix.lower() not in (".exe", ".com"):
+        return None
+    return found
+
+
 def find_libreoffice() -> str | None:
-    which_path = shutil.which("soffice")
-    if which_path:
-        return which_path
     candidates = [
         r"C:\Program Files\LibreOffice\program\soffice.exe",
         r"C:\Program Files (x86)\LibreOffice\program\soffice.exe",
@@ -38,14 +59,10 @@ def find_libreoffice() -> str | None:
     for candidate in candidates:
         if glob.glob(candidate):
             return candidate
-    return None
+    return _safe_which("soffice")
 
 
 def find_ghostscript() -> str | None:
-    for name in ("gswin64c", "gswin32c", "gs"):
-        which_path = shutil.which(name)
-        if which_path:
-            return which_path
     patterns = [
         r"C:\Program Files\gs\gs*\bin\gswin64c.exe",
         r"C:\Program Files (x86)\gs\gs*\bin\gswin32c.exe",
@@ -54,6 +71,10 @@ def find_ghostscript() -> str | None:
         matches = sorted(glob.glob(pattern), reverse=True)
         if matches:
             return matches[0]
+    for name in ("gswin64c", "gswin32c", "gs"):
+        which_path = _safe_which(name)
+        if which_path:
+            return which_path
     return None
 
 
@@ -108,11 +129,26 @@ def find_ms_office() -> list[str]:
 def check_external_tools(force_refresh: bool = False) -> dict[str, ToolStatus]:
     global _tools_cache
     now = time.monotonic()
-    if not force_refresh and _tools_cache is not None and (now - _tools_cache[0]) < _CACHE_TTL_SECONDS:
-        return _tools_cache[1]
+    with _cache_lock:
+        if not force_refresh and _tools_cache is not None and (now - _tools_cache[0]) < _CACHE_TTL_SECONDS:
+            return _tools_cache[1]
 
-    lo_path = find_libreoffice()
-    lo_version = get_tool_version(lo_path, ["--version"]) if lo_path else None
+    def probe_lo() -> tuple[str | None, str | None]:
+        path = find_libreoffice()
+        version = get_tool_version(path, ["--version"]) if path else None
+        return path, version
+
+    def probe_gs() -> tuple[str | None, str | None]:
+        path = find_ghostscript()
+        version = get_tool_version(path, ["--version"]) if path else None
+        return path, version
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        lo_future = pool.submit(probe_lo)
+        gs_future = pool.submit(probe_gs)
+        lo_path, lo_version = lo_future.result()
+        gs_path, gs_version = gs_future.result()
+
     ms_apps = find_ms_office()
     lo_warning = (
         None
@@ -124,8 +160,6 @@ def check_external_tools(force_refresh: bool = False) -> dict[str, ToolStatus]:
         )
     )
 
-    gs_path = find_ghostscript()
-    gs_version = get_tool_version(gs_path, ["--version"]) if gs_path else None
     gs_warning = (
         None
         if gs_path
@@ -155,5 +189,6 @@ def check_external_tools(force_refresh: bool = False) -> dict[str, ToolStatus]:
             warning=gs_warning,
         ),
     }
-    _tools_cache = (now, result)
+    with _cache_lock:
+        _tools_cache = (time.monotonic(), result)
     return result

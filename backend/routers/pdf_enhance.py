@@ -1,5 +1,6 @@
 import base64
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from backend.core.file_utils import (
     build_file_response,
     cleanup_dir,
@@ -49,24 +50,23 @@ async def sign_endpoint(
         ensure_extension(input_path, {".pdf"}, "PDF İmzala")
         sig_bytes = b""
         if signature is not None and signature.filename:
-            sig_path = await save_upload(signature, job_dir, prefix="sig_")
-            if sig_path.stat().st_size > _MAX_SIGNATURE_BYTES:
-                raise ValueError("İmza görseli boyut sınırını (10 MB) aşıyor.")
-            sig_bytes = sig_path.read_bytes()
+            sig_path = await save_upload(signature, job_dir, prefix="sig_", max_bytes=_MAX_SIGNATURE_BYTES)
+            sig_bytes = await run_in_threadpool(sig_path.read_bytes)
         elif signature_data_url.strip():
             sig_bytes = _decode_data_url_image(signature_data_url)
         else:
             raise ValueError("Lütfen bir imza çizin veya imza görseli yükleyin.")
 
         output_path = job_dir / f"{input_path.stem}_imzali.pdf"
-        sign_pdf(
+        await run_in_threadpool(
+            sign_pdf,
             input_path,
             output_path,
-            signature_bytes=sig_bytes,
-            page_num=page,
-            x=x,
-            y=y,
-            width_ratio=width,
+            sig_bytes,
+            page,
+            x,
+            y,
+            width,
         )
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
@@ -96,16 +96,17 @@ async def watermark_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "Filigran Ekle")
         output_path = job_dir / f"{input_path.stem}_filigranli.pdf"
-        add_watermark_pdf(
+        await run_in_threadpool(
+            add_watermark_pdf,
             input_path,
             output_path,
-            text=text,
-            position=position,
-            opacity=opacity,
-            font_size=font_size,
-            angle=angle,
-            color=color,
-            pages_spec=pages,
+            text,
+            position,
+            opacity,
+            font_size,
+            angle,
+            color,
+            pages,
         )
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
@@ -135,16 +136,17 @@ async def page_numbers_endpoint(
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "Sayfa Numarası Ekle")
         output_path = job_dir / f"{input_path.stem}_numarali.pdf"
-        add_page_numbers_pdf(
+        await run_in_threadpool(
+            add_page_numbers_pdf,
             input_path,
             output_path,
-            position=position,
-            format_template=format_template,
-            start_number=start_number,
-            font_size=font_size,
-            margin=margin,
-            color=color,
-            pages_spec=pages,
+            position,
+            format_template,
+            start_number,
+            font_size,
+            margin,
+            color,
+            pages,
         )
         return build_file_response(output_path, output_path.name, "application/pdf", job_dir)
     except HTTPException:
@@ -165,7 +167,7 @@ async def clean_metadata_endpoint(file: UploadFile = File(...)):
         input_path = await save_upload(file, job_dir)
         ensure_extension(input_path, {".pdf"}, "Metadata Temizle")
         output_path = job_dir / f"{input_path.stem}_temiz.pdf"
-        _, removed_count = clean_metadata_pdf(input_path, output_path)
+        _, removed_count = await run_in_threadpool(clean_metadata_pdf, input_path, output_path)
         return build_file_response(
             output_path,
             output_path.name,

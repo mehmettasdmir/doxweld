@@ -1,6 +1,16 @@
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  try {
+    return await fetch(url, { ...options, signal: controller.signal })
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function fetchHealth(refresh = false) {
   const url = refresh ? '/api/health?refresh=true' : '/api/health'
-  const response = await fetch(url)
+  const response = await fetchWithTimeout(url, {}, 12000)
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`)
   }
@@ -174,10 +184,10 @@ export function submitToolForm(endpoint, formData, onProgress, signal, messages 
 export async function inspectPdf(file) {
   const formData = new FormData()
   formData.append('file', file)
-  const response = await fetch('/api/pdf-tools/inspect', {
+  const response = await fetchWithTimeout('/api/pdf-tools/inspect', {
     method: 'POST',
     body: formData,
-  })
+  }, 30000)
   if (!response.ok) {
     return null
   }
@@ -226,7 +236,7 @@ export async function triggerBlobDownload(blob, filename, messages = {}) {
 }
 
 export async function fetchUpdateConfig() {
-  const response = await fetch('/api/updater/config')
+  const response = await fetchWithTimeout('/api/updater/config', {}, 10000)
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`)
   }
@@ -234,7 +244,7 @@ export async function fetchUpdateConfig() {
 }
 
 export async function checkForUpdates() {
-  const response = await fetch('/api/updater/check')
+  const response = await fetchWithTimeout('/api/updater/check', {}, 20000)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(data.detail || `HTTP ${response.status}`)
@@ -242,12 +252,10 @@ export async function checkForUpdates() {
   return data
 }
 
-export async function startUpdateDownload(payload) {
-  const response = await fetch('/api/updater/download', {
+export async function startUpdateDownload() {
+  const response = await fetchWithTimeout('/api/updater/download', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  })
+  }, 20000)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(data.detail || `HTTP ${response.status}`)
@@ -256,7 +264,7 @@ export async function startUpdateDownload(payload) {
 }
 
 export async function fetchUpdateStatus() {
-  const response = await fetch('/api/updater/status')
+  const response = await fetchWithTimeout('/api/updater/status', {}, 10000)
   if (!response.ok) {
     throw new Error(`HTTP ${response.status}`)
   }
@@ -264,9 +272,9 @@ export async function fetchUpdateStatus() {
 }
 
 export async function installDownloadedUpdate() {
-  const response = await fetch('/api/updater/install', {
+  const response = await fetchWithTimeout('/api/updater/install', {
     method: 'POST',
-  })
+  }, 15000)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(data.detail || `HTTP ${response.status}`)
@@ -280,10 +288,10 @@ export async function fetchPdfThumbnails(file, start = 1, limit = 36, width = 20
   formData.append('start', String(start))
   formData.append('limit', String(limit))
   formData.append('width', String(width))
-  const response = await fetch('/api/pdf-preview/thumbnails', {
+  const response = await fetchWithTimeout('/api/pdf-preview/thumbnails', {
     method: 'POST',
     body: formData,
-  })
+  }, 45000)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(data.detail || `HTTP ${response.status}`)
@@ -296,10 +304,10 @@ export async function fetchPdfPagePreview(file, page = 1, width = 900) {
   formData.append('file', file)
   formData.append('page', String(page))
   formData.append('width', String(width))
-  const response = await fetch('/api/pdf-preview/page', {
+  const response = await fetchWithTimeout('/api/pdf-preview/page', {
     method: 'POST',
     body: formData,
-  })
+  }, 30000)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
     throw new Error(data.detail || `HTTP ${response.status}`)
